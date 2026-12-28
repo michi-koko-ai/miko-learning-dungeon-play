@@ -84,7 +84,7 @@ window.EPISODES = [
     "year": "1961",
     "event": "利特尔法则的证明 · Little’s Law",
     "history": "商店一天接待多少人，和店里同时有多少人，是两笔不同的账。John Little 证明，在稳定的排队系统中，把平均到达率乘以平均停留时间，就能算出系统内的平均人数。",
-    "source": "https://pubsonline.informs.org/doi/10.1287/opre.9.3.383",
+    "source": "https://bpb-us-e1.wpmucdn.com/sites.mit.edu/dist/9/2055/files/2020/05/ContentServer.pdf",
     "story": "狸猫掌柜递来一沓取餐签，Koko 数了数灶上的汤碗，怎么都对不上。Michi 拉开门帘说「外面还排着一队呢，帮我算算从取号到端走，平均有多少人在等这碗汤？」",
     "problem": "部署模型后，如何从请求到达率和响应时间估算服务中平均有多少个未完成的请求？",
     "tool": "排队估算 · Little’s Law（L = λW）",

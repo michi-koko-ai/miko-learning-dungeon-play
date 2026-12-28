@@ -5,7 +5,7 @@ window.Passport=(()=>{
  const type='miko.dungeon.save',limit=1024*1024;
  const dict=a=>a&&typeof a==='object'&&!Array.isArray(a);
  const int=(v,low,hi,d=low)=>Number.isSafeInteger(v)&&v>=low&&v<=hi?v:d;
- const tags=['s0','s1','trial','s2','foe','insight','quest','predict','chronicle','picture','evidence','fish0','fish1','fish2'];
+ const tags=['s0','s1','trial','s2','foe','insight','quest','predict','chronicle','picture','evidence','fish0','fish1','fish2','discover'];
  const slots=['version','q','hp','full','h','combo','shield','first','spec','routed','missed','right','opts','gone'];
  function fieldmark(raw){
   if(!dict(raw)||int(raw.stone,0,2,-1)<0)return null;
@@ -23,11 +23,12 @@ window.Passport=(()=>{
  }
  function parseProgress(raw,F,notes=true){
   if(!dict(raw)||!dict(raw.done))throw Error('缺少地下城进度。');
-  const s={done:{},battles:{},notes:{},keep:{},keepSig:{},recall:{},stamps:{},fieldwork:{},
+  const s={done:{},battles:{},notes:{},keep:{},keepSig:{},recall:{},stamps:{},fieldwork:{},discovery:{},
    lead:raw.lead==='koko'?'koko':'michi',mail:int(raw.mail,0,2),outfit:-1,
    at:int(raw.at,0,8640000000000000),epoch:int(raw.epoch,0,8640000000000000)};
   let cap=10;
   for(const [i,f] of F.entries()){
+   const lab=window.InferenceGuide?.restore(i,raw.discovery?.[f.id]);if(lab)s.discovery[f.id]=lab;
    const mark=fieldmark(raw.fieldwork?.[f.id]);if(mark)s.fieldwork[f.id]=mark;
    const keys=tags.concat(f.res.map((_,j)=>'r'+j));
    if(i===14)keys.push('express','dispatch');
@@ -74,6 +75,7 @@ window.Passport=(()=>{
  const summary=(s,h,F)=>[
   ['灯',F.filter(f=>s.done[f.id+'.foe']).length],
   ['装备',F.filter(f=>s.done[f.id+'.trial']).length],
+  ['研究印',F.filter(f=>s.done[f.id+'.discover']).length],
   ['邮戳',Object.keys(s.stamps).length],
   ['回想卡',Object.keys(s.recall).length],
   ['花印',[1,2,4,8,16].filter(v=>v&h.done).length],
@@ -82,7 +84,7 @@ window.Passport=(()=>{
  ];
  const panel=()=>`<details class="carry">
    <summary>保存进度，换个设备继续</summary>
-   <p>把主线、装备、回想卡、旅行册、智能体和夜班手记放进一个小文件，再到另一台设备的背包里导入。星火绘本和进阶课程单独存档。</p>
+   <p>把主线、图解实验、装备、回想卡、旅行册、智能体和夜班手记放进一个小文件，再到另一台设备的背包里导入。星火绘本和进阶课程单独存档。</p>
    <label><input type="checkbox" data-addnotes> 把我写的委托笔记也存进去</label>
    <div class="carry-actions"><button class="btn" data-take>下载存档</button>
     <button class="btn alt" data-open>导入存档</button><input hidden type="file" accept=".json,application/json" data-load></div>

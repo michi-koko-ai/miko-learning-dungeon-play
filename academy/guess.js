@@ -14,10 +14,10 @@ p2:r=>{const [nm,L,kvh]=pick(r,[['Llama-3-8B',32,8],['Llama-3-70B',80,8],['Qwen2
  ex:`实际 ${f1(b/1024)} KiB。这里 1 KiB 等于 1,024 字节。固定层数、头维度和精度后，KV 头数减半，缓存数据量也减半。`}},
 p3:r=>{const gb=pick(r,[16,70,140]);const ms=gb*1e9/H100.BW*1e3;
  return {q:`把 ${gb} GB 的权重从 H100 显存完整读一遍（带宽约 3.35 TB/s），最快要多少毫秒？`,h:'时间 = 字节数 / 带宽。',u:'ms',min:1,max:200,log:1,ans:ms,tol:.25,
- ex:`约 ${f1(ms)} ms。decode 每出一个 token 都要把权重读一遍，所以搬字节的时间就是下限，算得再快也绕不过去。`}},
+ ex:`约 ${f1(ms)} ms。这里给定单请求、每步都从显存读取这些权重。若合批的一次读取能服务多个请求，摊到每枚输出的字节数会下降。`}},
 f1:r=>{const ttft=pick(r,[150,300,600]),tpot=pick(r,[15,25,40]),n=pick(r,[100,300,500]);const ans=ttft+(n-1)*tpot;
  return {q:`第一枚词元要等 ${ttft} ms，之后每枚间隔 ${tpot} ms。生成 ${n} 个 token 一共要多少毫秒？`,h:'第一枚已经算在首词元延迟里。之后还有 n−1 个间隔。',u:'ms',min:500,max:30000,log:1,ans,tol:.2,
- ex:`约 ${ans.toLocaleString()} ms。长回答的总时间几乎全花在 decode 上，这就是自回归：一次只出一个 token。`}},
+ ex:`约 ${ans.toLocaleString()} ms。这组固定速率下，首枚之后共用 ${(n-1)*tpot} ms。实际的占比还会随排队、输入长度和输出长度变化。`}},
 f2:r=>{const P=pick(r,[500,1000,2000,4000]);const dec=16e9/H100.BW,pre=Math.max(2*P*8e9/H100.F,dec);const ans=pre/dec;
  return {q:`8B 模型在 H100 上，一次 prefill ${P.toLocaleString()} 个 token 的用时，大约是 decode 一步的几倍？`,h:'decode 一步卡在读 16 GB 权重；prefill 卡在算力：2 × token 数 × 参数量 / 989 TFLOPS。',u:'倍',min:1,max:20,log:1,ans,tol:.3,
  ex:`约 ${f1(ans)} 倍，可它处理了 ${P.toLocaleString()} 个 token。平均到每个 token，prefill 比 decode 便宜几百倍：同一次读权重被几千个 token 共享。`}},
@@ -38,16 +38,16 @@ f7:r=>{const L=pick(r,[[20,40,60,500],[100,120,800,90],[30,30,30,600,40,50,20,25
  ex:`只有约 ${ans.toFixed(0)}%。这个比例表示批内位置利用率，不能当成 GPU 利用率。连续批处理（Continuous Batching）每一步都让跑完的请求离开、新请求补进来。`}},
 f8:r=>{const L=pick(r,[200,500,900]);const ans=(1-L/2048)*100;
  return {q:`每个请求按最大长度 2048 预留 KV 显存，可请求平均只用到 ${L} 个 token。预留的显存浪费了多少？`,h:'浪费 = 1 − 实际长度 / 预留长度。',u:'%',min:0,max:100,step:0.5,ans,tol:8,abs:1,
- ex:`约 ${ans.toFixed(0)}%。PagedAttention 把 KV 切成 16 个 token 一块，按需分配，平均每个请求只浪费半块，批就能开大好几倍。`}},
+ ex:`约 ${ans.toFixed(0)}%。若每块 16 枚且请求独占末块，块尾空 0 到 15 格。长度刚好 16 枚没有空格，17 枚会空 15 格。平均值和可接请求数取决于长度分布与剩余显存。`}},
 f9:r=>{const P=pick(r,[8000,16000,32000]),c=pick(r,[20,30]);const ans=P/1000*c;
  return {q:`一个 ${P.toLocaleString()} token 的 prompt 进来，prefill 每 1000 个 token 约 ${c} ms。如果整段一次算完，正在 decode 的其他用户要多等多少毫秒？`,h:'不切块的话，这一步要等整段 prefill 算完。',u:'ms',min:50,max:2000,log:1,ans,tol:.2,
- ex:`约 ${Math.round(ans)} ms，其他人的出字会卡顿一下。分块预填充（Chunked Prefill）把长 prompt 切成小块，和 decode 混在一批里，每步只多几毫秒。`}},
+ ex:`约 ${Math.round(ans)} ms，其他人的出字会卡顿一下。分块预填充（Chunked Prefill）把长 prompt 切成小块，并穿插已有请求的解码。每个停顿究竟缩短多少，取决于块长、每轮预算以及设备速率。`}},
 f10:r=>{const N=pick(r,[10,50,200]),S=pick(r,[2000,4000]),U=pick(r,[200,500]);const ans=(N-1)*S/(N*(S+U))*100;
- return {q:`${N} 个请求共用一段 ${S.toLocaleString()} token 的系统提示词，每个请求自己的内容 ${U} 个 token。开了前缀缓存，prefill 能省掉多少？`,h:'共享前缀只在第一个请求时算一次。',u:'%',min:0,max:100,step:0.5,ans,tol:8,abs:1,
+ return {q:`${N} 个请求共用一段 ${S.toLocaleString()} token 的系统提示词，每个请求自己的内容 ${U} 个 token。假设请求依次到达，完整共享开头均可命中且不淘汰。与全冷相比，能少处理多少比例的输入词元？`,h:'共享前缀只在第一个请求时算一次。',u:'%',min:0,max:100,step:0.5,ans,tol:8,abs:1,
  ex:`约 ${ans.toFixed(0)}%。前缀缓存（vLLM 的块哈希、SGLang 的 RadixAttention）让重复的系统提示词和多轮历史只算一次。`}},
 f11:r=>{const X=pick(r,[200000,400000]),L=pick(r,[2000,4000,8000]);const ans=X/L;
- return {q:`显存一共能放 ${X.toLocaleString()} 个 token 的 KV，每个请求跑到最后平均要 ${L.toLocaleString()} 个。同时最多放多少个请求，才不会中途被踢出去重算？`,h:'容量 / 每个请求的最终长度。',u:'个',min:5,max:500,log:1,ans,tol:.2,
- ex:`约 ${Math.round(ans)} 个。调度器按当前长度放请求，请求变长后显存不够就要抢占（Preemption）：换出或重算，代价不小。`}},
+ return {q:`显存一共能放 ${X.toLocaleString()} 个 token 的 KV，每个请求最多占 ${L.toLocaleString()} 个位置。按这个上限给每条预留，忽略分页浪费和其他占用，最多能同时接几条？`,h:'容量 / 每个请求的最终长度。',u:'个',min:5,max:500,log:1,ans,tol:.2,
+ ex:`约 ${Math.round(ans)} 个。这个准入上限用的是每条请求的最大占用。若只知道平均长度，同一批可能恰好全是长请求，需要另估峰值和抢占风险。`}},
 f12:r=>{const T=pick(r,[60,120]),K=pick(r,[25,40,70]);const k=Math.min(K,T-10);const ans=k/T*100;
  return {q:`一段 JSON 输出共 ${T} 个 token，其中 ${k} 个由格式唯一决定（括号、键名、引号）。用压缩状态机一次跳过这些 token，能省掉多少 decode 步？`,h:'确定的 token 不用模型挑。',u:'%',min:0,max:100,step:0.5,ans,tol:8,abs:1,
  ex:`约 ${ans.toFixed(0)}%。结构化输出不只是保证格式合法，还能借格式跳步。代价是每一步要多算一次语法掩码，压在 CPU 上。`}},
@@ -58,8 +58,8 @@ f14:r=>{const N=pick(r,[4096,8192,16384]);const ans=N*N*2/1e6;
  return {q:`序列长 ${N.toLocaleString()}，普通注意力要把 N × N 的分数矩阵（FP16）写进显存。一个头就要多少 MB（百万字节）？`,h:'N × N × 2 字节。',u:'MB',min:5,max:2000,log:1,ans,tol:.2,
  ex:`约 ${Math.round(ans)} MB，而且要写一遍再读一遍。FlashAttention 分块在片上 SRAM 里算完，不把这个矩阵写回显存。`}},
 f15:r=>{const K=pick(r,[300,600,1000]),us=pick(r,[4,8]),g=pick(r,[4,8]);const o=K*us/1000;const ans=o/(o+g)*100;
- return {q:`decode 一步要发 ${K} 个 kernel，每次发射开销约 ${us} 微秒，GPU 真正计算 ${g} ms。这一步里有多少时间花在 CPU 发号施令上？`,h:'开销 = kernel 数 × 每次开销；占比 = 开销 / （开销 + 计算）。',u:'%',min:0,max:100,step:0.5,ans,tol:8,abs:1,
- ex:`约 ${ans.toFixed(0)}%。CUDA Graph 把一整步录成一次发射，torch.compile 再把小算子合并，GPU 就不用等 CPU。`}},
+ return {q:`decode 一步要发 ${K} 个 kernel，每次发射开销约 ${us} 微秒，GPU 计算 ${g} ms。假设提交与计算完全串行，提交时间占整步的百分之几？`,h:'开销 = kernel 数 × 每次开销；占比 = 开销 / （开销 + 计算）。',u:'%',min:0,max:100,step:0.5,ans,tol:8,abs:1,
+ ex:`约 ${ans.toFixed(0)}%。图重放能减少重复提交，首次捕获需要时间。异步执行时已有一部分提交与计算重叠，应先看时间线再估净收益。`}},
 f16:r=>{const P=pick(r,[8,70,405]),b=pick(r,[16,8,4]);const ans=P*b/8;
  return {q:`${P}B 参数的模型，权重用 ${b} bit 存，要占多少 GB？`,h:'参数量 × 每个参数的字节数。',u:'GB',min:2,max:1000,log:1,ans,tol:.15,
  ex:`约 ${f1(ans)} GB。量化让模型放得下、decode 读得少；代价是精度可能下降，要用评测集验证。`}},
@@ -95,12 +95,12 @@ f26:r=>{const N=pick(r,[100,500,2000]),C=pick(r,[16000,32000,64000]);const ans=N
  ex:`约 ${Math.round(ans).toLocaleString()} GB，比一张 80 GB 卡能放下的多。若会话间有相同开头，复用 KV 能省多少？`}},
 s1:r=>{const [chip,bw]=pick(r,[['M1',68],['M2 Pro',200],['M3 Max',400]]),[m,gb]=pick(r,[['3B',1.7],['8B',4.5]]);const ans=bw/gb;
  return {q:`${chip}（内存带宽约 ${bw} GB/s）跑 4-bit 量化的 ${m} 模型（约 ${gb} GB），理想情况下每秒最多出多少 token？`,h:'decode 每个 token 读一遍权重：带宽 / 模型大小。',u:'token/s',min:5,max:500,log:1,ans,tol:.25,
- ex:`理想上限约 ${Math.round(ans)} token/s，实测一般是它的六到八成。本地推理同样卡在带宽，量化就是最有效的提速。`}},
+ ex:`理想上限约 ${Math.round(ans)} token/s，表中把每步读取一次权重作为理想假设。实际还要量内存带宽利用率、算子、解量化和 KV 读取；同设备同请求的对照才能判定提速。`}},
 s2:r=>{const k=pick(r,[4,10,16]),l=pick(r,[0.4,0.6,0.9]);const ans=Math.pow(k,l);
  return {q:`团队扩展系数 λ = ${l}。Agent 团队从 1 份扩到 ${k} 份，任务快几倍？`,h:'T(N) = W / N^λ，所以 k 倍的团队快 k^λ 倍。',u:'倍',min:1,max:16,log:1,ans,tol:.2,
- ex:`约 ${f1(ans)} 倍。前提是推理池跟得上：池子饱和以后，加 Agent 只是在排队，有效 λ 会掉到 0 以下。`}},
+ ex:`约 ${f1(ans)} 倍。前提是推理池跟得上：池子饱和时，加 Agent 可能只延长队列。总时长持平对应有效 λ 接近 0，变慢时才对应负数。`}},
 s3:r=>{const C=pick(r,[20000,50000]),U=pick(r,[500,2000]);const ans=(C+U)/(0.1*C+U);
  return {q:`对话已有 ${C.toLocaleString()} token 存在缓存里（读缓存按输入价的 10% 算），这一轮新增 ${U} 个 token。如果这一轮换了模型，输入费用是不换的几倍？`,h:'不换：0.1 × C + U；换了：缓存作废，C + U 全价。',u:'倍',min:1,max:12,step:0.05,ans,tol:.15,
- ex:`约 ${f1(ans)} 倍。每个模型的缓存是分开的，所以模型路由按会话定，不按每条消息重选。`}}
+ ex:`约 ${f1(ans)} 倍。假定切换模型需重新计算整段，且两模型输入单价相同。是否值得切换，还要比较质量、排队和重算成本。`}}
 };
 })();

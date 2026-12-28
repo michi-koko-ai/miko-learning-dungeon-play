@@ -7,7 +7,7 @@ const F=window.FLOORS,CH=window.CHAPTERS,NUM=['一','二','三','四','五','六
 F.forEach((f,i)=>f.i=i);
 
 /* ---------- 存档 ---------- */
-const KEY='infer-dungeon-v1',blank=()=>({epoch:0,mail:0,done:{},energy:4,lead:'michi',outfit:-1,keep:{},keepSig:{},battles:{},notes:{},stamps:{},night:{},recall:{},fieldwork:{},at:0});
+const KEY='infer-dungeon-v1',blank=()=>({epoch:0,mail:0,done:{},energy:4,lead:'michi',outfit:-1,keep:{},keepSig:{},battles:{},notes:{},stamps:{},night:{},recall:{},fieldwork:{},discovery:{},at:0});
 const clean=o=>{const b=blank();if(!o||typeof o!=='object')return b;for(const k in b)if(typeof o[k]===typeof b[k]&&o[k]!==null&&!Array.isArray(o[k]))b[k]=o[k];if(b.lead!=='koko')b.lead='michi';return b};
 let st=blank(),temporary=false;
 try{st=clean(JSON.parse(Passport.read(KEY)))}catch(e){temporary=true}
@@ -237,7 +237,7 @@ function camp(f,all){
  <div class="edition">${sig('light')} 归灯之旅 <i></i> ${all?'十五盏灯已亮':c.n+' · 第'+NUM[f.i]+'层'}</div>
  <h1>AI 推理地下城</h1>
  <p>${all?'灯火从苔庭连到星灯殿。Michi 和 Koko 终于找到回家的路。':started?nextMessage(f):'AI 怎么写出一句「好吃！」？跟着 Michi 和 Koko，从一张饭团订单出发，点亮回家路上的十五盏灯。'}</p>
- <div class="camp-start"><a class="btn" href="#play-${f.id}">${sig('paw')}${all?'重访万流之顶':started?'继续 · '+f.n:'走进第一层'}</a>${started?`<a href="#guide-${f.id}">本层攻略</a>`:'<button class="how-to">怎么玩</button>'}<a href="${all?'#agents':'#journey'}">${all?'下一篇 · 智能体':'看推理全程'}</a></div></div>
+ <div class="camp-start"><a class="btn" href="#play-${f.id}">${sig('paw')}${all?'重访万流之顶':started?'继续 · '+f.n:'走进第一层'}</a>${started?`<a href="#guide-${f.id}">本层攻略</a>`:'<button class="how-to">怎么玩</button>'}<a href="${all?'#agents':'#lesson-'+f.id}">${all?'下一篇 · 智能体':st.discovery[f.id]?'继续图解':'动手图解'}</a></div></div>
  <a class="paws-link" href="#wardrobe-${f.id}">${sig('paw')} 和双猫玩</a>
  </div></section>`
 }
@@ -255,7 +255,7 @@ function mapView(){
  <div class="journey-heading"><h2>地下城地图</h2><span>每击败一位守关怪，点亮一盏灯</span></div>
  <div class="regions" role="group" aria-label="选择区域">${CH.map((a,i)=>`<button data-chapter="${i}"><img src="img/${a.art}.webp" alt=""><span>${a.n}<small>${i*3+1} – ${i*3+3} 层</small></span><b aria-label="已点亮 ${F.filter(x=>x.ch===i&&cleared(x)).length} 盏灯">${F.filter(x=>x.ch===i).map(x=>`<i class="${cleared(x)?'lit':''}"></i>`).join('')}</b></button>`).join('')}</div>
  <div id="regionBody" aria-live="polite"></div>
- <div class="map-tools">${Study.navs(n)}</div>
+ <div class="map-tools">${Guide.map(n)}${Study.navs(n)}</div>
  <section class="basecamp"><fieldset class="lead"><legend>谁来带路？</legend>${[['michi','Michi','开战时能量 +1'],['koko','Koko','多一颗心']].map(x=>`<button data-lead="${x[0]}" aria-pressed="${st.lead===x[0]}">${face(x[0])}<span>${x[1]}<small>${x[2]}</small></span></button>`).join('')}</fieldset>
  <div class="extras">${historyLink}<a href="#wardrobe-${f.id}">${sig('wardrobe')} 试穿旅装</a><a class="web-only" href="starfall/index.html">星火绘本 · 独立星印</a><a class="web-only" href="academy/index.html">进阶实验 · 独立 32 课</a></div></section>
  ${postLink()}${Letters.invite()}<footer>${note()}</footer></main>`;
@@ -277,9 +277,9 @@ function mapView(){
 }
 
 function bookView(){const total=F.reduce((a,f)=>a+f.res.length,0),d=Object.keys(st.done).filter(k=>/\.r\d+$/.test(k)).length;
- app.innerHTML=nav('book')+`<main class="wrap page"><h1>课程手册</h1>${Study.navs(picked??nextFloor())}<p class="intro">15 层的讲解、机关、资源和委托都在这里，不用打怪也能看。原有书架共 ${total} 条，你学过 ${d} 条。各层另附论文、教程和讲解视频。</p><div class="trail-go"><a class="btn" href="#lab-${F[picked??nextFloor()].id}">动手实验</a>${historyLink}${expressLink()}<a href="#agents">AI Agent · 雪团的花见来信</a><span>已获守护 ${F.filter(f=>has(f.id+'.insight')).length} / 15</span></div>${CH.map((c,ci)=>`<h2>${c.n} <span class="en">${c.lv}</span></h2><div class="bookgrid">${F.filter(f=>f.ch===ci).map(f=>`<a href="#book-${f.id}">${keeper(f)}<span><b>第${NUM[f.i]}层 ${esc(f.n)}</b><span class="en">${esc(f.e)}</span></span></a>`).join('')}</div>`).join('')}</main>`}
+ app.innerHTML=nav('book')+`<main class="wrap page"><h1>课程手册</h1>${Guide.spotlight(F[picked??nextFloor()])}${Guide.map(picked??nextFloor())}${Study.navs(picked??nextFloor())}<p class="intro">15 层的讲解、机关、资源和委托都在这里，不用打怪也能看。原有书架共 ${total} 条，你学过 ${d} 条。各层另附论文、教程和讲解视频。</p><div class="trail-go"><a class="btn" href="#lab-${F[picked??nextFloor()].id}">动手实验</a>${historyLink}${expressLink()}<a href="#agents">AI Agent · 雪团的花见来信</a><span>已获守护 ${F.filter(f=>has(f.id+'.insight')).length} / 15</span></div>${CH.map((c,ci)=>`<h2>${c.n} <span class="en">${c.lv}</span></h2><div class="bookgrid">${F.filter(f=>f.ch===ci).map(f=>`<a href="#book-${f.id}">${keeper(f)}<span><b>第${NUM[f.i]}层 ${esc(f.n)}</b><span class="en">${esc(f.e)}</span></span></a>`).join('')}</div>`).join('')}</main>`}
 function lessonView(f){const p=F[f.i-1],n=F[f.i+1];
- app.innerHTML=nav('book')+`<main class="wrap page les"><div class="top">${keeper(f)}<div><p class="en">${CH[f.ch].n}，${CH[f.ch].lv}</p><h1>第${NUM[f.i]}层 ${esc(f.n)}</h1><p class="en">${esc(f.e)}</p></div></div><p class="intro">${esc(f.goal)}</p><div class="trail-go"><a class="btn" href="#play-${f.id}">进入迷宫</a>${labLink(f)}${historyLink}</div>${Study.circuit(f.i,-1)}${Study.glossary(f.i)}<p class="note">手册可以随时查阅。实验和机关共用进度，石碑和守关挑战在迷宫里完成。</p><div class="lesson">${f.stele.map((_,k)=>`<section>${steleHTML(f,k)}</section>`).join('')}<section class="tr"></section><section><h2>书架：接着学</h2>${resHTML(f)}</section><section>${questHTML(f)}</section></div>${Study.protocol(f.i)}${Study.refs(f.i)}<div class="pager">${p?`<a class="btn alt" href="#book-${p.id}">上一层</a>`:'<span></span>'}<a class="btn" href="#play-${f.id}">${cleared(f)?'再玩一次':'带着问题进迷宫'}</a>${n?`<a class="btn alt" href="#book-${n.id}">下一层</a>`:''}</div></main>`;
+ app.innerHTML=nav('book')+`<main class="wrap page les"><div class="top">${keeper(f)}<div><p class="en">${CH[f.ch].n}，${CH[f.ch].lv}</p><h1>第${NUM[f.i]}层 ${esc(f.n)}</h1><p class="en">${esc(f.e)}</p></div></div><p class="intro">${esc(f.goal)}</p>${Guide.spotlight(f)}<div class="trail-go"><a class="btn" href="#play-${f.id}">进入迷宫</a>${labLink(f)}${historyLink}</div>${Study.circuit(f.i,-1)}${Study.glossary(f.i)}<p class="note">手册可以随时查阅。实验和机关共用进度，石碑和守关挑战在迷宫里完成。</p><div class="lesson">${f.stele.map((_,k)=>`<section>${steleHTML(f,k)}</section>`).join('')}<section class="tr"></section><section><h2>书架：接着学</h2>${resHTML(f)}</section><section>${questHTML(f)}</section></div>${Study.protocol(f.i)}${Study.refs(f.i)}<div class="pager">${p?`<a class="btn alt" href="#book-${p.id}">上一层</a>`:'<span></span>'}<a class="btn" href="#play-${f.id}">${cleared(f)?'再玩一次':'带着问题进迷宫'}</a>${n?`<a class="btn alt" href="#book-${n.id}">下一层</a>`:''}</div></main>`;
  trial($('.tr'),f);mountMicro($('.micro'),f);
 }
 function bagView(){const x=xp(),l=level(x),a=need(l),b=need(l+1),own=owned().length;
@@ -756,11 +756,16 @@ const goals=[
 ];
 
 const Trail=window.createTrail({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMicro,
+ discovery:()=>Guide,
  readField:id=>st.fieldwork[id],
  writeField(id,mark){
   if(JSON.stringify(st.fieldwork[id])===JSON.stringify(mark))return;
   st.fieldwork[id]={...mark};save()
  }});
+const Guide=window.InferenceGuide.create({F,TOPIC,esc,face,nav,gearPic,Study,Trail,
+ read:i=>st.discovery[F[i].id],write(i,mark){st.discovery[F[i].id]=mark;save()},
+ done:has,solve:i=>earn(F[i].id+'.discover')
+});
 const labLink=f=>`<a href="#lab-${f.id}">${has(f.id+'.insight')?'重做实验':'动手实验'}</a>`;
 const historyLink='<a href="#history">推理时间线</a>';
 const intro=f=>`<div class="metaphor story">${face(f.i%2?'koko':'michi')}<span>${esc(EP[f.i].story)}</span></div>`;
@@ -883,6 +888,11 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
  if(CH.some(c=>c.id===h))return;
  Sfx.stop();clearTimeout(tt);$('#toast').classList.remove('on');layer.innerHTML='';leave();document.body.style.overflow='';if(f)picked=f.i;
  if(f)visited=true;
+ const discovery=h.match(/^lesson-f(\d+)(?:-(\d+))?$/);
+ if(discovery&&F[+discovery[1]-1]){
+  picked=+discovery[1]-1;visited=true;
+  Guide.view(app,picked,discovery[2]?+discovery[2]-1:undefined);return
+ }
  const page=h.match(/^(lens|history)-f(\d+)(?:-(\d+))?$/),floor=page&&F[+page[2]-1];
  if(h==='album'){Letters.album();scrollTo({top:0,behavior:'instant'});return}
  if(h==='review'){

@@ -922,8 +922,8 @@ window.LESSONS=[
     [
      "论文",
      "John D. C. Little · A Proof for the Queuing Formula: L = λW",
-     "https://pubsonline.informs.org/doi/10.1287/opre.9.3.383",
-     "了解平均人数、平均到达率和平均停留时间的关系。原文全文可能需要机构访问。"
+     "https://bpb-us-e1.wpmucdn.com/sites.mit.edu/dist/9/2055/files/2020/05/ContentServer.pdf",
+     "MIT 保存的 1961 年原文。读印刷页 383 的式 (1)，再看 387 页如何把边界缩小到等候队列。"
     ],
     [
      "实操",

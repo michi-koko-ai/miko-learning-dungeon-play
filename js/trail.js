@@ -1,6 +1,6 @@
 /* The dungeon keeps the same progression keys. Identifiers refer to visible
    rooms (one-based) and to named entries in the research timeline. */
-window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMicro,readField,writeField})=>{
+window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMicro,readField,writeField,discovery})=>{
  const M=window.Inference,H=window.RESEARCH;
  const $=(s,el)=>el.querySelector(s), $$=(s,el)=>[...el.querySelectorAll(s)];
  const click=()=>window.Sfx?.play('pop',.25,1.16);
@@ -193,6 +193,7 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
    ${banner(i)}
    <div class="mission-story"><div><h2>${esc(invitations[i][0])}</h2><p>${esc(invitations[i][1])}</p></div>
    <button class="btn" data-explore>跟双猫出发 <span aria-hidden="true">→</span></button></div>
+   ${discovery?.().spotlight(f)||''}
    <div class="mission-track"><div><small>${stages[group]}　/　${esc(invitations[i][2])}</small><b lang="en">${esc(f.e)}</b></div>${routeBar(i)}</div>
    <details><summary>预习本层的互动图</summary>${Study.stone(i,0,0)}</details></section>`
  }
@@ -463,7 +464,10 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
    panes.forEach((x,k)=>x.hidden=k!==j);
    const el=panes[j];page.w.firstChild.scrollTop=0;window.Sfx?.cancel();
    if(el.childElementCount)return;
-   if(j===0)predict(el,f,mark.guess,k=>remember({guess:k}));
+   if(j===0){
+    predict(el,f,mark.guess,k=>remember({guess:k}));
+    discovery?.().attach(page,el,f)
+   }
    if(j===1){
     wideView(el,i,n,changed,mark,changedRoom);update(j)
    }

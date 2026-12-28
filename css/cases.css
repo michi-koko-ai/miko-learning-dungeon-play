@@ -1,0 +1,37 @@
+.case-lab { --case-ink:#215447; --case-fire:#b64d25; --case-line:#d7dacc; color:var(--case-ink); font-family:inherit; font-size:15px; line-height:1.55; min-width:0; container-type:inline-size; text-align:left; background:#fffaf0; box-sizing:border-box; border:1px solid #dbd9c8; border-radius:16px; padding:clamp(12px,2.5vw,25px); }
+.case-lab *, .case-lab *::after { box-sizing:border-box; }
+.case-lab [hidden] { display:none !important; }
+.case-head { margin:0; }
+.case-lab .case-title { margin:7px 0 3px; color:var(--case-ink); font-family:"Hiragino Mincho ProN","Songti SC","Noto Serif CJK SC",serif; font-size:clamp(22px,4cqw,31px); line-height:1.28; letter-spacing:.005em; }
+.case-lab .case-story { margin:0; font-size:1em; line-height:1.65; }
+.case-lab .case-conditions { color:#525a4d; background:#f1efdf; border-left:3px solid #caac63; border-radius:0 6px 6px 0; padding:7px 10px; margin:11px 0; font-size:.9em; line-height:1.55; }
+.case-boards { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.case-lab .case-figure { border:1px solid #cbd6c8; border-radius:10px; padding:0; margin:0; min-width:0; overflow:hidden; background:#fffdf6; }
+.case-figcap { display:block; padding:5px 10px; background:#e7eee1; font-size:12px; font-weight:700; line-height:1.5; color:#355c4b; }
+.case-pair .case-figure:last-child .case-figcap { background:#f7e7c3; color:#664a23; }
+.case-svg { width:100%; max-width:386px; height:auto; display:block; margin:0 auto; font-family:"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif; }
+@container (min-width:540px) { .case-pair { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.case-lab .case-prediction,.case-lab .case-explore,.case-lab .case-transfer { padding:13px 0 0; margin:0; min-width:0; }
+.case-step { display:block; color:var(--case-fire); font-size:12px; font-weight:750; letter-spacing:.07em; }
+.case-lab .case-question-title { font-weight:650; font-family:inherit; font-size:1.02em; line-height:1.5; margin:3px 0 8px; color:var(--case-ink); }
+.case-choices,.case-controls { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+.case-lab .case-answer,.case-lab .case-switch { appearance:none; cursor:pointer; white-space:normal; overflow-wrap:anywhere; letter-spacing:0; max-width:100%; text-align:left; min-height:40px; border:1px solid #8eaf9e; border-radius:8px; padding:8px 11px; color:var(--case-ink); background:#fcfdf6; font-weight:600; font-family:inherit; font-size:.95em; line-height:1.36; }
+.case-lab .case-switch { min-height:38px; background:#f8f4e6; border-color:#c8c8ac; }
+.case-lab .case-switch[aria-pressed=true],.case-lab .case-correct { color:#fff; background:var(--case-ink); border-color:var(--case-ink); }
+.case-lab .case-retry:not(.case-correct) { background:#ffecdf; color:#823815; border-color:#bd7554; }
+.case-lab .case-answer:disabled { cursor:default; opacity:.7; }
+.case-lab .case-correct:disabled { opacity:1; }
+.case-lab button:focus-visible,.case-lab summary:focus-visible,.case-lab a:focus-visible { outline:3px solid #a45523; outline-offset:2px; }
+.case-lab .case-feedback { color:var(--case-ink); margin:6px 0 0; font-size:.92em; line-height:1.5; }
+.case-lab .case-feedback:empty { margin:0; }
+.case-lab .case-missed { color:#873c1e; }
+.case-controls { margin:6px 0 9px; }
+.case-reading { background:#f0f4e9; border:1px solid #d4dfcd; border-radius:9px; padding:9px 11px; margin-top:9px; }
+.case-result { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:5px 10px; }
+.case-result span { font-size:12px; color:#51685b; }
+.case-result strong { font-size:1.08em; font-variant-numeric:tabular-nums; }
+.case-reading p,.case-source p { margin:4px 0 0; font-size:.91em; line-height:1.55; }
+.case-lab .case-source { display:block; margin:13px 0 0; padding:8px 0 0; border:0; border-top:1px solid var(--case-line); background:transparent; }
+.case-source summary { cursor:pointer; color:#52675a; font-size:.88em; }
+.case-source a { color:var(--case-ink); text-decoration:underline; overflow-wrap:anywhere; }
+@media (prefers-reduced-motion: reduce) { .case-lab *, .case-lab *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
