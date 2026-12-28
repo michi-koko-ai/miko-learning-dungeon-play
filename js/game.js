@@ -890,6 +890,12 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
  if(CH.some(c=>c.id===h))return;
  Sfx.stop();clearTimeout(tt);$('#toast').classList.remove('on');layer.innerHTML='';leave();document.body.style.overflow='';if(f)picked=f.i;
  if(f)visited=true;
+ const reply=h.match(/^reply(?:-f([12358])|-shop([12]))?$/);
+ if(reply){
+  const from=+(reply[1]||reply[2]||2);
+  picked=from-1;visited=true;
+  ReplyShop.mount(app,{nav,from,shop:!!reply[2]});return
+ }
  const bento=h.match(/^onigiri(?:-f([12]))?$/);
  if(bento){
   const from=+(bento[1]||2);

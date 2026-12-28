@@ -345,9 +345,15 @@ button.ix-inspect{background:transparent;border:0;padding:4px;min-height:32px;cu
 .loot .gear-use{margin-top:8px;display:block;line-height:1.65;font-size:.96rem;color:#594031}
 .bag details summary,.solve summary{color:var(--pine);cursor:pointer;font-weight:bold;padding:.55rem 0}
 .bag details p{font-size:1rem}.solve{padding:4px 0}
+/* Keep the touch targets still while an arriving field sheet fades in.
+   The long names in the timeline need two columns on narrow screens. */
+.sheet>div:has(.field-live){animation-name:fade;animation-duration:.18s}
+.field-live .trail-years:has(button:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.field-live .trail-years:has(button:nth-child(4)) button:last-child:nth-child(odd){grid-column:1/-1}
 @media(max-width:445px){
- .field-live .trail-years{flex-wrap:wrap}
- .field-live .trail-years button{flex:1 1 25%;min-width:72px;font-size:.87rem}
+ .field-live .trail-years{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .field-live .trail-years button{min-width:0;min-height:54px;font-size:.87rem;line-height:1.35}
+ .field-live .trail-years button:last-child:nth-child(odd){grid-column:1/-1}
  .field-live+.ft .btn,.field-live+.ft .trail-skip{font-size:.95rem;padding-inline:14px}
  .field-live+.ft small{max-width:46%;text-wrap:balance}
  .ix .ix-circuit button:not(.btn){font-size:14px;min-height:44px}

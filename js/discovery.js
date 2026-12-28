@@ -148,6 +148,7 @@ window.InferenceGuide=(()=>{
     window.InferenceCases.mount(mountPoint,i+1,{initial,onChange:state=>write(i,state),onSolve:finish});
     const header=mountPoint.querySelector('.case-head');
     if(header)header.insertAdjacentHTML('afterbegin','<div class="folio-place">'+Trail.banner(i)+'</div>');
+    if(!floating&&[4,7].includes(i))mountPoint.insertAdjacentHTML('afterend',window.ReplyShop.link(i+1));
     if(learned(i))finish();
     return
    }
@@ -196,6 +197,7 @@ window.InferenceGuide=(()=>{
 
    function draw(moved=false){
     const j=s.at,step=current();
+    const receipt=!floating&&[4,12,2][i]===j;
     const shop=!floating&&((i===0&&j===0)||(i===1&&j===7));
     if(!s.visits.includes(j))s.visits.push(j);
     end.replaceChildren();
@@ -215,7 +217,8 @@ window.InferenceGuide=(()=>{
       </div>
       <div class="dr-result"><div class="dr-reason" aria-live="polite"></div>
        <details class="dr-why"><summary>再深一层</summary><p></p></details>
-       ${shop?'<a class="bt-invite" href="#onigiri-f'+(i+1)+'"><span class="bt-profile guest-2" aria-hidden="true"></span><span><b>饭团店开张 · 选修 →</b>自己训练一个小模型，看它能不能把饭团送对。</span></a>':''}</div>
+       ${shop?'<a class="bt-invite" href="#onigiri-f'+(i+1)+'"><span class="bt-profile guest-2" aria-hidden="true"></span><span><b>饭团店开张 · 选修 →</b>自己训练一个小模型，看它能不能把饭团送对。</span></a>':''}
+       ${receipt?window.ReplyShop.link(i+1):''}</div>
      </div>
      <div class="dr-more"></div>`;
     graph();guesses();

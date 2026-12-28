@@ -160,6 +160,7 @@ window.BentoShop=(()=>{
    <div class="bt-work"><div class="bt-lab"></div><div class="bt-board" tabindex="-1"></div></div>
    <div class="bt-results"></div>
    <div class="bt-exit"><a href="${from===1?'#lesson-f1-2':'#lesson-f2-9'}">继续图解 · ${from===1?'分词':'多头'} →</a><button type="button" data-bt="reset">重开本实验</button></div>
+   ${window.ReplyShop.link(from,true)}
    <details class="bt-sources"><summary>这个小模型和语言模型有什么不同？</summary>
     <p>这里在浏览器里实际运行一次单头注意力检索，只有查询投影的 9 个数会学习。三张订单是已知资料，三个值直接表示三种口味。模型能访问所有订单，无须遮住未来的词。它不会生成自由文本。</p>
     ${refs.map(([label,url,q])=>`<p><a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a><br>${q}</p>`).join('')}
