@@ -196,6 +196,7 @@ window.InferenceGuide=(()=>{
 
    function draw(moved=false){
     const j=s.at,step=current();
+    const shop=!floating&&((i===0&&j===0)||(i===1&&j===7));
     if(!s.visits.includes(j))s.visits.push(j);
     end.replaceChildren();
     mountPoint.innerHTML=`<div class="dr-steps">
@@ -213,7 +214,8 @@ window.InferenceGuide=(()=>{
        <div class="dr-art"></div>
       </div>
       <div class="dr-result"><div class="dr-reason" aria-live="polite"></div>
-       <details class="dr-why"><summary>再深一层</summary><p></p></details></div>
+       <details class="dr-why"><summary>再深一层</summary><p></p></details>
+       ${shop?'<a class="bt-invite" href="#onigiri-f'+(i+1)+'"><span class="bt-profile guest-2" aria-hidden="true"></span><span><b>饭团店开张 · 选修 →</b>自己训练一个小模型，看它能不能把饭团送对。</span></a>':''}</div>
      </div>
      <div class="dr-more"></div>`;
     graph();guesses();

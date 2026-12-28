@@ -26,6 +26,7 @@ window.Passport=(()=>{
   const s={done:{},battles:{},notes:{},keep:{},keepSig:{},recall:{},stamps:{},fieldwork:{},discovery:{},
    lead:raw.lead==='koko'?'koko':'michi',mail:int(raw.mail,0,2),outfit:-1,
    at:int(raw.at,0,8640000000000000),epoch:int(raw.epoch,0,8640000000000000)};
+  if(window.BentoModel&&raw.bento?.v===1)s.bento=window.BentoModel.restore(raw.bento);
   let cap=10;
   for(const [i,f] of F.entries()){
    const lab=window.InferenceGuide?.restore(i,raw.discovery?.[f.id]);if(lab)s.discovery[f.id]=lab;

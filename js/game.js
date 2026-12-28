@@ -7,7 +7,7 @@ const F=window.FLOORS,CH=window.CHAPTERS,NUM=['一','二','三','四','五','六
 F.forEach((f,i)=>f.i=i);
 
 /* ---------- 存档 ---------- */
-const KEY='infer-dungeon-v1',blank=()=>({epoch:0,mail:0,done:{},energy:4,lead:'michi',outfit:-1,keep:{},keepSig:{},battles:{},notes:{},stamps:{},night:{},recall:{},fieldwork:{},discovery:{},at:0});
+const KEY='infer-dungeon-v1',blank=()=>({epoch:0,mail:0,done:{},energy:4,lead:'michi',outfit:-1,keep:{},keepSig:{},battles:{},notes:{},stamps:{},night:{},recall:{},fieldwork:{},discovery:{},bento:{},at:0});
 const clean=o=>{const b=blank();if(!o||typeof o!=='object')return b;for(const k in b)if(typeof o[k]===typeof b[k]&&o[k]!==null&&!Array.isArray(o[k]))b[k]=o[k];if(b.lead!=='koko')b.lead='michi';return b};
 let st=blank(),temporary=false;
 try{st=clean(JSON.parse(Passport.read(KEY)))}catch(e){temporary=true}
@@ -890,6 +890,12 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
  if(CH.some(c=>c.id===h))return;
  Sfx.stop();clearTimeout(tt);$('#toast').classList.remove('on');layer.innerHTML='';leave();document.body.style.overflow='';if(f)picked=f.i;
  if(f)visited=true;
+ const bento=h.match(/^onigiri(?:-f([12]))?$/);
+ if(bento){
+  const from=+(bento[1]||2);
+  picked=from-1;visited=true;
+  BentoShop.mount(app,{nav,from,initial:st.bento,store:next=>{st.bento=next;save()}});return
+ }
  const discovery=h.match(/^lesson-f(\d+)(?:-(\d+))?$/);
  if(discovery&&F[+discovery[1]-1]){
   picked=+discovery[1]-1;visited=true;
