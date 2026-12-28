@@ -161,3 +161,25 @@
  .bt-page .bt-verdict{line-height:1.4}
  .bt-graph .bt-verdict{margin-block:8px}
 }
+
+.bt-twins{margin:21px 0;padding:18px clamp(10px,2vw,24px) 4px;border-radius:16px;background:#edead8}
+.bt-twins h3{font:700 20px/1.48 var(--serif);color:#193e38;margin:0 0 9px}
+.bt-twins .bt-row{gap:7px;flex-wrap:wrap}
+.bt-twins .bt-row button{padding-inline:10px}
+.bt-match-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
+.bt-match{background:#fffaf0;border:1px solid #d1c9aa;padding:11px;border-radius:12px;text-align:center}
+.bt-match-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:8px}
+.bt-match-list>div{font-size:14px;display:grid;justify-items:center;line-height:1.44;padding:6px 0;border:2px solid transparent}
+.bt-match-list .bt-picked{border-color:#b97133;background:#ffebc8;border-radius:11px}
+.bt-match-list .bt-rice{width:min(94%,49px)}
+.bt-page .bt-match p{font-weight:700;margin:0;color:#185647;font-size:15px}
+.bt-page .bt-match .bt-miss{color:#9f3b25}
+.bt-tally{border-top:1px solid #c6b992;padding:10px 0 0;font-size:15px}
+@media(max-width:700px){
+ .bt-match-pair{grid-template-columns:1fr;gap:8px}
+ .bt-match{font-size:15px;padding:7px}
+ .bt-match-list .bt-rice{width:36px}
+ .bt-match-list{margin-block:4px}
+ .bt-match-list>div{padding:2px 0}
+ .bt-twins .bt-row button{font-size:14px;padding-inline:7px}
+}

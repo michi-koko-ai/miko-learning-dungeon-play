@@ -7,7 +7,7 @@ window.BentoShop=(()=>{
  const vector=row=>'['+row.map(x=>fmt(x)).join(', ')+']';
  const refs=[
   ['Attention Is All You Need · 第 3.2.1 节','https://arxiv.org/pdf/1706.03762','把文中的 QKᵀ、√dₖ 与三张单上的点积、√3 对上，再看 A 如何乘上 V。'],
-  ['Google 机器学习速成课 · 划分数据集','https://developers.google.com/machine-learning/crash-course/overfitting/dividing-datasets','练习单和新单有什么重复？如果用这 54 单反复挑规则，还能拿它们估计新店的表现吗？']
+  ['Google 机器学习速成课 · 划分数据集','https://developers.google.com/machine-learning/crash-course/overfitting/dividing-datasets','练习单和新单有什么重复？如果用这 54 次结果反复挑规则，还能拿它们估计新店的表现吗？']
  ];
  const profile=i=>`<span aria-hidden="true" class="bt-profile guest-${i}"></span>`;
  const label=(i)=>`<span class="bt-tag">${profile(i)}${guests[i]}</span>`;
@@ -59,14 +59,41 @@ window.BentoShop=(()=>{
   return {current,equation,correct}
  }
 
+ // In both cases the three V vectors are identical, in identical order.
+ // Only a representation that preserves customer identity can tell them apart.
+ function twin(models,identity=false){
+  const W=models[+identity],{same,conflicts}=B.overlap(W,identity);
+  const panels=[[B.orders[0],B.trainTables[0]],[B.orders[1],B.heldTables[2]]];
+  const cards=panels.map(([order,foods],i)=>{
+   const slips=B.slips(order,foods),{pick}=B.predict(W,0,slips,identity);
+   return `<div class="bt-match">
+     <b>${i?'盲测 · 两人换座又换口味':'练习 · 大家各坐原位'}</b>
+     <div class="bt-match-list">${slips.map(({guest,taste},j)=>
+      `<div class="${taste===pick?'bt-picked':''}">
+       <span>${identity?guests[guest]:'座位 '+(j+1)}</span>${onigiri(taste)}<span>${tastes[taste]}</span>
+      </div>`).join('')}</div>
+     <p class="${pick!==foods[0]?'bt-miss':''}">Michi 拿到${tastes[pick]} · ${pick===foods[0]?'送对了':'她点的是'+tastes[foods[0]]}</p>
+    </div>`
+  });
+  return `<div class="bt-match-pair">${cards.join('')}</div>
+   <p>${identity?'第一张单现在写着 Koko，第二张才是 Michi 的。键 K 跟人走，模型也就改选了第二张单。':'两次都在问 Michi 的饭团。把名字藏起来，查询 Q、座位 K、口味 V 全都一样。答案却从梅子变成了鲑鱼。练再多轮，模型也分不清这两桌。'}</p>
+   <p class="bt-tally">${identity?'以名字为键，54 次取餐中，与练习的 Q、K、V 全部相同的有 '+same+' 次。':'以座位为键，54 次取餐中有 '+same+' 次的 Q、K、V 与练习相同，其中 '+conflicts+' 次的正确答案变了。'}</p>`
+ }
+
  function report(models,s){
   if(!s.tested)return '';
   const [seat,name]=models.map((w,i)=>B.evaluate(w,!!i));
   return `<section class="bt-report" tabindex="-1">
-    <p class="bt-kicker">新订单 · 固定全部参数</p>
+    <p class="bt-kicker">留出菜单 · 固定全部参数</p>
     <h2>练习都是 9 / 9，换桌后呢？</h2>
     <div class="bt-comparison">${[seat,name].map((m,i)=>`<div><strong>${i?'看名字':'看座位'}</strong><span><i style="width:${100*m.hits/m.total}%"></i></span><b>${m.hits} / ${m.total}</b></div>`).join('')}</div>
-    <p>把没练过的三套菜单，分别配上六种座次。每桌问三位顾客，共 3 × 6 × 3 = 54 次。看座位的方法只在顾客还坐原位时碰巧正确。</p>
+    <p>三套菜单都没拿来训练。每套换六种座次，每桌问三位顾客，共 3 × 6 × 3 = 54 次取餐。看座位的方法只在顾客还坐原位时碰巧正确。</p>
+    <section class="bt-twins">
+     <h3>桌上的饭团没变，为什么要换一份给 Michi？</h3>
+     <p>Michi 和 Koko 既换座又互换了口味。试着只给模型看座位，再让它看单上的名字。</p>
+     ${buttons('pair',['只看座位','看单上的名字'],0)}
+     <div class="bt-replay" aria-live="polite">${twin(models)}</div>
+    </section>
     <details><summary>按座次查每一组的错单</summary>
      <table><caption>每行 9 次取餐</caption><thead><tr><th>座次 · 从左到右</th><th>看座位</th><th>看名字</th></tr></thead><tbody>
      ${B.orders.map((order,i)=>`<tr><td><button type="button" data-bt="order" data-v="${i}">${order.map(j=>guests[j]).join(' · ')} ↗</button></td><td>${seat.byOrder[i]} / 9</td><td>${name.byOrder[i]} / 9</td></tr>`).join('')}
@@ -87,17 +114,18 @@ window.BentoShop=(()=>{
     <p class="bt-help">练习时有答案。每轮用三套菜单，轮流给三位顾客取餐，再调整这 9 个数。</p>`
   }else if(!open){
    intro=`<p class="bt-kicker">第二步　·　先猜结果</p><h2>练习全对，换座还行吗？</h2>
-    <p>Michi 总在左边，Koko 坐中间，雪团坐右边。模型可能认出了名字，也可能只记住了座位。现在让 Michi 和 Koko 互换，订单跟人走。</p>
+    <p>开店前，我们给两个模型指定了不同的线索。一个用座位找单，一个用名字。Michi 一直坐左边，Koko 坐中间，雪团坐右边。两个模型都全对，连学到的 9 个数也一样。</p>
+    <p>只看练习成绩，分得出哪种办法更可靠吗？现在让 Michi 和 Koko 换座，订单跟人走。</p>
     <p class="bt-question">若模型只看座位，三份里能送对几份？</p>
     ${buttons('guess',['0 份','1 份','2 份','3 份'],null,'bt-guesses')}
     <p class="bt-help">点一个猜想就换座。猜错不扣心。</p>`
   }else{
    intro=`<p class="bt-kicker">第三步　·　推理 Inference</p><h2>只换一种找单的办法</h2>
     <p class="bt-answer">${s.guess===1?'你猜对了！':'你猜了 '+s.guess+' 份。'}第一次换座时，只看座位会送对 1 份。只有雪团还在原位。</p>
-    <p>固定参数，把找单用的键 K 从座位换成名字。粗线跟着谁走？</p>
+    <p>两个模型的参数都已固定。切到用名字作键 K 的模型，粗线跟着谁走？</p>
     ${buttons('key',['看座位','看名字'],Number(s.identity),'bt-key')}
     <div class="bt-actions"><button type="button" data-bt="seat">再换座次</button><button type="button" data-bt="taste">再换口味</button></div>
-    <button type="button" data-bt="test" class="bt-primary">${s.tested?'查看 54 单结果 ↓':'用 54 张新单盲测 →'}</button>`
+    <button type="button" data-bt="test" class="bt-primary">${s.tested?'查看 54 次结果 ↓':'用留出的菜单测 54 次 →'}</button>`
   }
   return intro+`<div class="bt-metrics">
    <div><span>训练轮数</span><strong>${s.epoch}</strong></div>
@@ -181,6 +209,12 @@ window.BentoShop=(()=>{
   root.addEventListener('click',e=>{
    const b=e.target.closest('button[data-bt]');if(!b||b.disabled||!root.contains(b))return;
    const action=b.dataset.bt,k=+b.dataset.v;
+   if(action==='pair'){
+    const pair=b.closest('.bt-twins');
+    pair.querySelectorAll('[data-bt="pair"]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+    pair.querySelector('.bt-replay').innerHTML=twin(models,!!k);
+    return
+   }
    if(action==='train'||action==='max'){
     if(s.guess>=0||s.epoch===B.limit)return;
     const steps=action==='train'?1:B.limit-s.epoch;

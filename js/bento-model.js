@@ -62,6 +62,24 @@ window.BentoModel=(()=>{
   });
   return {byOrder,hits:byOrder.reduce((a,b)=>a+b,0),total:orders.length*heldTables.length*rank}
  }
+ // A held-out assignment can still look exactly like a practice table when
+ // the encoding drops the guest names. Count collisions using the actual
+ // Q, K and V tensors at a fixed checkpoint, never the target or prediction.
+ function overlap(W,identity){
+  const view=(line,food,q)=>{
+   const {query,keys,values}=predict(W,q,slips(line,food),identity);
+   return JSON.stringify([query,keys,values])
+  };
+  const seen=new Map();
+  for(const table of trainTables)for(const q of seats)seen.set(view(seats,table,q),table[q]);
+  let same=0,conflicts=0;
+  for(const line of orders)for(const table of heldTables)for(const q of seats){
+   const key=view(line,table,q);
+   if(!seen.has(key))continue;
+   same++;conflicts+=+(seen.get(key)!==table[q])
+  }
+  return {same,conflicts}
+ }
  function restore(raw){
   const valid=raw?.v===1&&Number.isInteger(raw.epoch)&&raw.epoch>=0&&raw.epoch<=limit;
   const integer=(n,max,initial)=>valid&&Number.isInteger(n)&&n>=0&&n<=max?n:initial;
@@ -70,5 +88,5 @@ window.BentoModel=(()=>{
   return {v:1,epoch,guess,identity:open&&raw.identity===true,order:open?integer(raw.order,5,1):0,
    flavor:open?integer(raw.flavor,2,0):0,guest:integer(raw?.guest,2,1),tested:open&&raw.tested===true,sample:open&&raw.tested===true&&raw.sample===true}
  }
- return {guests,tastes,orders,seats,trainTables,heldTables,slips,predict,learn,step,batch,evaluate,restore,lr,limit,unit}
+ return {guests,tastes,orders,seats,trainTables,heldTables,slips,predict,learn,step,batch,evaluate,overlap,restore,lr,limit,unit}
 })();
