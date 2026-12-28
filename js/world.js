@@ -80,7 +80,6 @@ function common(){
   g.fillStyle='#d74935';g.beginPath();g.arc(48,47,11,0,2*Math.PI);g.fill()
  });
  tex.ok=cv(96,112,g=>{g.fillStyle='#7e9b76';g.beginPath();g.arc(48,46,26,0,7);g.fill();g.strokeStyle='#fffaf0';g.lineWidth=8;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(36,47);g.lineTo(45,56);g.lineTo(61,37);g.stroke()});
- tex.noren=cv(256,128,g=>{for(let k=0;k<3;k++){g.fillStyle='#fbf1dc';g.fillRect(k*86,0,82,128);g.fillStyle='rgba(200,120,80,.13)';g.fillRect(k*86+66,0,16,128);g.fillStyle='#cf7a55';g.fillRect(k*86,0,82,14)}g.fillStyle='#cf7a55';g.beginPath();g.ellipse(127,82,17,14,0,0,7);g.fill();[[104,66],[118,52],[136,52],[150,66]].forEach(p=>{g.beginPath();g.ellipse(p[0],p[1],7,9,0,0,7);g.fill()})});
  tex.water=cv(256,256,g=>{g.fillStyle='#fff';g.fillRect(0,0,256,256);const r=rng(3);g.lineWidth=3;for(let i=0;i<26;i++){g.strokeStyle=`rgba(120,170,180,${.10+r()*.16})`;g.beginPath();g.ellipse(r()*256,r()*256,18+r()*30,8+r()*12,r()*3,r()*3,3+r()*3);g.stroke()}const pad=(x,y,s,a)=>{g.fillStyle='rgba(60,90,90,.16)';g.beginPath();g.arc(x+5,y+7,s,a,a+5.7);g.lineTo(x+5,y+7);g.fill();g.fillStyle='#8fb48a';g.beginPath();g.arc(x,y,s,a,a+5.7);g.lineTo(x,y);g.fill();g.strokeStyle='rgba(255,255,255,.4)';g.lineWidth=2;for(let k=1;k<6;k++){g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a+k*.95)*s*.8,y+Math.sin(a+k*.95)*s*.8);g.stroke()}};pad(66,74,30,.4);pad(116,52,19,2.4);pad(196,196,26,4);for(let k=0;k<7;k++){g.fillStyle=k%2?'#ffd9dc':'#fff2ee';g.save();g.translate(70,66);g.rotate(k*.9);g.beginPath();g.ellipse(0,-9,5,10,0,0,7);g.fill();g.restore()}g.fillStyle='#f0c36a';g.beginPath();g.arc(70,66,4,0,7);g.fill()});
  tex.shelf=cv(256,320,g=>{g.fillStyle='#8a5b3c';g.fillRect(0,0,256,320);const r=rng(9),c=['#d98f6c','#e9c98f','#93ab88','#c97b7b','#f1e3c6','#8fb0b3','#b98a5e'];for(let s=0;s<3;s++){g.fillStyle='#5f3d29';g.fillRect(14,14+s*100,228,86);let x=18;while(x<226){const w=12+r()*16,h=54+r()*26;g.fillStyle=c[r()*7|0];g.fillRect(x,14+s*100+86-h,w,h);g.fillStyle='rgba(255,255,255,.35)';g.fillRect(x+3,14+s*100+96-h,w-6,5);x+=w+2}}});
  tex.board=cv(320,220,g=>{g.fillStyle='#9a6a47';g.fillRect(0,0,320,220);g.fillStyle='#c99a6b';g.fillRect(12,12,296,196);[[30,30,-.05],[120,24,.04],[214,34,-.03],[60,112,.05],[170,116,-.04]].forEach(p=>{g.save();g.translate(p[0]+36,p[1]+38);g.rotate(p[2]);g.fillStyle='#fffaf0';g.fillRect(-34,-36,68,72);g.fillStyle='#c25a2c';g.beginPath();g.arc(0,-30,5,0,7);g.fill();g.fillStyle='#cbb79b';for(let k=0;k<4;k++)g.fillRect(-24,-14+k*12,k===3?28:48,4);g.restore()})});
@@ -142,9 +141,26 @@ function build(fi,isDone,outfit=fi){
  // 迷宫外的树影
  for(let z=2;z<H-1;z++)for(let x=1;x<W-1;x++){const d=D[z][x];if(d<1||d>5||r()>.17*Z.tree)continue;if(ht(x,z)!==WALL)continue;let ok=true;for(let b=1;b<=4;b++)for(let a=-1;a<=1;a++)if(fl(x+a,z-b))ok=false;if(!ok||(d<2&&fl(x,z+1)))continue;
   const n=Math.min(.85,(d-1)/5),c=new T.Color(1,1,1);const m=sprite(load(r()<.62?'tree1':'bush'),3+r(),2.8+r()*.8,x*C+(r()-.5),WALL-.15,z*C+r()*.4,{c});m.material.opacity=1-n*.8;m.material.alphaTest=.1;m.material.depthWrite=false}
- // 门
+ // 门口的一对屏风。只将当前层的明信片留在显存里，离开时随场景释放。
+ const chapter=FLOORS[fi].ch,gate=window.TravelGate;
+ const room=lay.rooms[0],side=Math.sign(lay.objs.find(o=>o.id==='s0').x-room.cx);
+ const paper=tex['shoji-'+chapter]??=gate.lattice(cv,chapter);
+ const map=tex['noren-'+chapter]??=gate.curtainPrint(cv,chapter);
+ const n='letters-'+(1+Math.floor(fi/4));
+ const floorArt=gate.gallery(T,root,{fi,chapter,side,x:room.cx*C,z:room.z0*C-.91,paper});
+ const print=loader().load('img/'+n+'.webp',image=>{
+  if(floorArt.mural.parent===root)floorArt.mural.material.map=image;
+  else image.dispose()
+ });
+ print.anisotropy=4;
+ gates.push(dt=>floorArt.tick(dt,cats,reduce));
  lay.doors.forEach(d=>{const n0=root.children.length,x=d.x*C,z=d.z*C+C/2-.15;
-  if(d.k==='noren'){[-1,1].forEach(s=>box(.18,2.5,.2,0x9a6440,x+s*.92,1.25,z));box(2.3,.2,.28,0x9a6440,x,2.35,z);const m=new T.Mesh(new T.PlaneGeometry(1.66,.78).translate(0,-.39,0),new T.MeshBasicMaterial({map:tex.noren,transparent:true,side:T.DoubleSide,color:tint(x,z,1.08)}));m.position.set(x,2.28,z+.04);root.add(m);if(!reduce)anim.push(t=>m.rotation.x=.07*Math.sin(t*1.3+d.x))}
+  if(d.k==='noren'){
+   [-1,1].forEach(s=>box(.18,2.5,.2,0x9a6440,x+s*.92,1.25,z));
+   box(2.3,.2,.28,0x9a6440,x,2.35,z);
+   const cloth=gate.curtain(T,map,root,x,z,d.x,true);
+   anim.push(t=>{if(!reduce)cloth.tick(t,cats)})
+  }
   else{const c=0xd4694a;[-1,1].forEach(s=>{cyl(.15,.18,3.1,c,x+s*1.15,1.55,z);cyl(.24,.26,.3,0x6b4a35,x+s*1.15,.15,z)});box(3.6,.24,.34,c,x,3.18,z);box(3.8,.12,.42,0x6b4a35,x,3.36,z);box(2.9,.17,.22,c,x,2.68,z);
    box(2.2,.09,.09,0xf0deb4,x,2.42,z+.1);for(let k=-2;k<=2;k++)if(k){const p=new T.Mesh(new T.PlaneGeometry(.16,.4),new T.MeshBasicMaterial({color:0xfffaf0,side:T.DoubleSide}));p.position.set(x+k*.42,2.18,z+.12);root.add(p);if(!reduce)anim.push(t=>p.rotation.z=.1*Math.sin(t*1.6+k))}}
   // Select the transparent shader before the first render. Either cat
