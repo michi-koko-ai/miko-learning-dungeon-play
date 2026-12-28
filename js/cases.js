@@ -118,16 +118,22 @@ window.InferenceCases = (() => {
       i?'总分保持 98，料号只答对一半，低于 75% 门槛。四道题构成反例，不能直接估计线上准确率。':'16 位版答对全部四道罕见题，达到了料号门槛。');
   }
   function bridge(i) {
-    const keep=[1,0,3][i],words=['桥','下','雨'];
-    const sent=['桥上','岸','桥下雨晴'][i],n=keep+1;
-    let art=label(12,20,'草稿按顺序写，主笔同轮核对');
+    const words=[['桥','下','雨'],['岸','边','风'],['桥','上','有']][i];
+    // Each target prediction is conditioned on the draft prefix entering that slot.
+    const next={'':'桥','桥':'上','桥下':'雨','岸':'边','岸边':'风','桥上':'有','桥上有':'风'};
+    const targets=words.map((_,j)=>next[words.slice(0,j).join('')]);
+    const mismatch=words.findIndex((word,j)=>word!==targets[j]);
+    const keep=mismatch<0?words.length:mismatch;
+    const prefix=words.slice(0,keep).join(''),sent=prefix+next[prefix],n=keep+1;
+    let art=label(12,19,'同一封来信，只换三枚草稿');
     words.forEach((c,j)=>{
       const x=13+j*98,pass=j<keep,reject=j===keep;
-      art+=rect(x,34,88,38,pass?mint:reject?peach:paper)+label(x+44,60,c,21,ink,'middle');
-      art+=label(x+44,91,pass?'收下':reject?'改写':'前缀已变',13,pass?sea:reject?fire:dim,'middle');
+      art+=rect(x,30,88,53,pass?mint:reject?peach:paper)+label(x+44,52,'草稿 '+c,16,ink,'middle');
+      art+=label(x+44,73,'主笔 '+targets[j],14,ink,'middle');
+      art+=label(x+44,100,pass?'收下':reject?'纠正':'前缀已变，弃用',13,pass?sea:reject?fire:dim,'middle');
     });
-    art+=path('M16 106 L16 115 L48 115',sea,2)+label(56,121,'交给旅客　'+sent,16);
-    return panel(art,`三枚草稿中连续接受 ${keep} 枚，本轮发出「${sent}」。`,`11 ms 发 ${n} 枚`,
+    art+=path('M16 111 L16 123 L48 123',sea,2)+label(56,130,'交给旅客　'+sent,16);
+    return panel(art,`草稿「${words.join('')}」。主笔沿着草稿前缀依次首选「${targets.join('')}」。连续接受 ${keep} 枚，本轮发出「${sent}」。`,`11 ms 发 ${n} 枚`,
       `起草 3 × 1 + 核对 8 = 11 ms。主笔独写 ${n} 枚用 ${n*8} ms。`,
       i===2?'全过后，主笔还在本轮给出一枚额外词元。没有提前终止。':i===1?'第一格已分叉，三枚都得起草却只推进一枚，慢于主笔独写。':'在「桥下」后核对的「雨」，不能直接接到纠正后的「桥上」。本例是贪心规则。');
   }
@@ -147,7 +153,7 @@ window.InferenceCases = (() => {
       '运行 n 轮，普通提交要 13n μs，图需 18 + 7n μs。3 轮打平，4 轮才有净收益。');
   }
   function experts(i) {
-    const workers=i===0?[['A',6],['B',2]]:i===1?[['A',6],['B',1],['B',1]]:[['A',3],['A',3],['B',2]];
+    const workers=i===0?[['A',6],['B',2]]:i===1?[['A',6],['B',1],['B',1]]:[['A',3],['B',2],['A',3]];
     const peak=Math.max(...workers.map(w=>w[1])),end=.5*peak+.4;
     let art=label(12,20,'路由已定　6 枚给 A，2 枚给 B');
     art+=rect(12,53,53,37,cream,5,ink)+label(38,77,'8 枚',15,ink,'middle');
@@ -157,7 +163,7 @@ window.InferenceCases = (() => {
       for(let k=0;k<n;k++)art+=dot(208+k*14,y+11,5,e==='A'?sea:fire);
     });
     art+=label(12,137,'每点一枚，等最忙的卡交回结果',13);
-    return panel(art,`各卡处理 ${workers.map(w=>w[1]).join('、')} 枚。`,num(end)+' ms',
+    return panel(art,workers.map(([e,n],j)=>`卡 ${j+1} 的 ${e} 处理 ${n} 枚`).join('，')+'。',num(end)+' ms',
       `最忙的卡有 ${peak} 枚 × 0.5 ms。加分发和汇总 0.4 ms = ${num(end)} ms。`,
       i===1?'B 的工作分散了，A 还积着六枚。':i===2?'两张卡都放同一位 A 的权重，能分担 A 的词元，仍由原专家处理。':'并行的两张卡完成时间取较长者。每张卡内串行。');
   }
@@ -241,8 +247,8 @@ window.InferenceCases = (() => {
       question('换成 4 位后，料号还对几道？能上岗吗？',['对 4 道，能','对 3 道，能','对 2 道，还差一道'],2,['98% 是全部题的比例，先扣除常见题。','总共答对 98 道，扣除 96 道常见题再算。','98 − 96 = 2，道数门槛是 3。']),
       question('新柜台两类问题各一半，假设 4 位版的类内正确率不变。预计总准确率？',['98%','75%','50%'],1,['样本比例已经变了，不能沿用旧考卷总分。','(100% + 50%) ÷ 2 = 75%。','50% 是罕见类单独的正确率。']),
       ['MIT HAN Lab · AWQ','https://hanlab.mit.edu/projects/awq','Abstract 中的权重重要性与校准']),
-    card('桥下的雨还能留吗？','Michi 连猜「桥、下、雨」。Koko 同时核对三个位置，在「桥」后首选「上」。第三格的「雨」依赖草稿里的「桥下」。',
-      '贪心解码，三枚依次起草，每枚 1 ms。整批核对 8 ms，主笔独写每枚 8 ms。忽略终止和长度截断。',
+    card('桥下的雨还能留吗？','同一封来信，Michi 先猜「桥、下、雨」。Koko 在「桥」后首选「上」，在草稿的「桥下」后首选「雨」。换一份草稿，能一次交出几枚？',
+      '主笔始终贪心解码，同一前缀的首选固定。三枚依次起草，每枚 1 ms。整批核对 8 ms，主笔独写每枚 8 ms。忽略终止和长度截断。',
       bridge,['第 2 枚不合','第 1 枚不合','三枚全合'],
       question('若第一格就错，写到有一枚可以发，谁更快？',['主笔独写，8 ms','两者一样快','先起草，3 ms'],0,['起草后还要核对，11 ms 才发出一枚。','三枚草稿的开销已经付出。','3 ms 时目标模型还没有确认任何一枚。']),
       question('仍在第 2 枚纠正，这回起草每枚 3 ms。发同样两枚，比独写怎样？',['快 8 ms','慢 1 ms','快 1 ms'],1,['核对用时不能代替起草加核对的总和。','3 × 3 + 8 = 17 ms。独写两枚 16 ms。','先算草稿三枚的串行时间，再加一次核对。']),
@@ -251,7 +257,7 @@ window.InferenceCases = (() => {
       'CPU 每次提交 4 μs，GPU 每个内核 1 μs。CPU 可提前提交，三个内核顺序执行。首次录图另花 18 μs，各轮之间串行。',
       gears,['逐次异步提交','重放一张图'],
       question('算上录图开销，运行到第几轮首次净省时间？',['第 1 轮','第 3 轮','第 4 轮'],2,['录图的 18 μs 仍需计入。','三轮所省 18 μs，刚好收回成本。','每轮省 6 μs，四轮共省 24 μs，足以抵消录图。']),
-      question('图已录好，每轮另有 8 μs 传输。数据可立刻传，或必须等图执行完才传，两种交付耗时？',['8 和 15 μs','15 和 15 μs','7 和 8 μs'],0,['可并行取 max(7, 8) = 8。有依赖取 7 + 8 = 15。','立刻可传时有独立传输引擎，可以与图重叠。','交付要求执行和传输都完成。']),
+      question('图已录好。独立传输引擎需 8 μs，两项都完成才能交付。传输可在 0 μs 开始，或须等图执行完才开始。两种交付耗时？',['8 和 15 μs','15 和 15 μs','7 和 8 μs'],0,['可并行取 max(7, 8) = 8。有依赖取 7 + 8 = 15。','立刻可传时有独立传输引擎，可以与图重叠。','交付要求执行和传输都完成。']),
       ['NVIDIA · CUDA Graphs','https://developer.nvidia.com/blog/cuda-graphs/','比较重叠提交与 CUDA Graph Implementation 两段时间线']),
     card('给哪位专家开分店？','八枚词元已各自选好专家，六枚选 A、两枚选 B。Michi 又借到一张卡，只能放 A 或 B 的相同副本。',
       '单卡每枚 0.5 ms，同一专家的任务可均分。不同卡并行。分发和汇总另花 0.4 ms，不能重叠。',

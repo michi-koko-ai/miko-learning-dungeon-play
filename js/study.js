@@ -16,9 +16,9 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
  const outcome=(text)=>`<p class="ix-out" role="status">${esc(text)}</p>`;
  const arrow=`<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>`;
  const header=(tag,title,text,art,where)=>`<header class="ix-cover z${art}"><div><small>${esc(tag)}</small><h1>${esc(title)}</h1><p>${esc(text)}</p></div>${where||''}</header>`;
- const navs=(i=0)=>`<div class="ix-nav">${a('#journey','请求全程')+a('#history','技术年表')+a('#bench','基准测试')+a('#book','课程手册')+a('#play-f'+(i+1),'回到迷宫')}</div>`;
+ const navs=(i=0)=>`<div class="ix-nav">${a('#journey-f'+(i+1),'请求全程')+a('#history-f'+(i+1),'技术年表')+a('#bench-f'+(i+1),'基准测试')+a('#book','课程手册')+a('#play-f'+(i+1),'回到迷宫')}</div>`;
  const shell=(i,body)=>{app.innerHTML=nav('book')+`<main class="ix ix-main">${navs(i)}${body}</main>`};
- const gridLink=(i,more=false)=>`<div class="ix-links">${a('#lens-f'+(i+1),'架构图解')+a('#lab-f'+(i+1),'做实验')+a('#history-f'+(i+1),'技术演进')+(more?a('#bench','测一测'):'')}</div>`;
+ const gridLink=(i,more=false)=>`<div class="ix-links">${a('#lens-f'+(i+1),'架构图解')+a('#lab-f'+(i+1),'做实验')+a('#history-f'+(i+1),'技术演进')+(more?a('#bench-f'+(i+1),'测一测'):'')}</div>`;
  const ext=([kind,title,url,note])=>`<li><span>${esc(kind)}</span><div><a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(title)} ↗</a><p>${esc(note)}</p></div></li>`;
  const sources=(items,details=false)=>{
   const seen=new Set(),list=items.filter(x=>!seen.has(x[2])&&seen.add(x[2]));
@@ -65,7 +65,7 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
  function entry(i){
   return `<div class="ix ix-entry"><div class="ix-entry-title">${gearPic(i)}<div><b>第 ${i+1} 层 · ${TOPIC[i]}</b><small>${esc(F[i].e)}</small></div></div>
    <p>${esc(L[i].problem)}</p>${circuit(i,-1)}
-   <div class="ix-links">${a('#lens-f'+(i+1),'逐步拆解')+a('#journey','看完整请求')}<button class="btn" data-explore>进入迷宫 ${arrow}</button></div></div>`
+   <div class="ix-links">${a('#lens-f'+(i+1),'逐步拆解')+a('#journey-f'+(i+1),'看完整请求')}<button class="btn" data-explore>进入迷宫 ${arrow}</button></div></div>`
  }
  const design=[
  ['同一份文本，换分词表会怎样？','固定正文和消息模板，分别用目标模型的分词器编码，再还原。','按语言分组，比较每条词元数、编码用时与还原差异。规范化可能改变原串。'],
@@ -87,7 +87,7 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
  function protocol(i){
   const [q,plan,measure]=design[i];
   return `<section class="ix ix-plan"><small>实验设计 · Experiment</small><h3>${esc(q)}</h3><p>${esc(plan)}</p>
-   <b>基准测试 · Benchmark</b><p>${esc(measure)}</p><div class="ix-links">${a('#bench','练习读测试记录')+a('#history-f'+(i+1),'找相关论文')}</div></section>`
+   <b>基准测试 · Benchmark</b><p>${esc(measure)}</p><div class="ix-links">${a('#bench-f'+(i+1),'练习读测试记录')+a('#history-f'+(i+1),'找相关论文')}</div></section>`
  }
  function exercise(i){
   return `<section class="ix ix-work"><h2>在这一层试一试</h2><div class="ix-run"></div></section>`
@@ -325,7 +325,7 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
 
  function lens(i,k=0){
   const d=L[i];if(k<0||k>=d.rooms.length)k=0;
-  const prev=k>0?a('#lens-f'+(i+1)+'-'+k,'← 上一步'):a('#journey','← 请求全程');
+  const prev=k>0?a('#lens-f'+(i+1)+'-'+k,'← 上一步'):a('#journey-f'+(i+1),'← 请求全程');
   const next=k<d.rooms.length-1?a('#lens-f'+(i+1)+'-'+(k+2),'下一步 · '+d.rooms[k+1][0]+' →','btn'):a('#lab-f'+(i+1),'去做实验 →','btn');
   const s=init();
   shell(i,header('第 '+pad(i+1)+' 层　/　'+F[i].n,TOPIC[i],runtime[i],F[i].ch+1)+
@@ -347,9 +347,9 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
   ['续写','Decode','为什么不能一次算完？','常规自回归解码（Autoregressive decoding）要等上一步选定输入。每一步把新键值追加到缓存，读取历史，预测下一枚。分离部署还可能先搬一次缓存。',['送回「好」','读旧 KV + 写新 KV','选「吃」','↺ 送回「吃」'],[4,10,11,13]],
   ['送达','Stream','模型写完和读者看到是一回事吗？','流式响应（Streaming）可以边生成边发回。客户端逐步还原文本，有时要合并几枚词元才显示一个字。遇到停止条件就结束并归还资源。',['词元流','解码成文本','检查结束条件','释放请求'],[15]]
  ];
- function journey(){
+ function journey(i=0){
   const s={stage:0,prompt:1,wait:0,reuse:0,amount:1};
-  shell(0,header('双猫快递　/　Inference walkthrough','一封信，模型怎么回？','跟着 Michi 的请求走一遍。点亮一个站点，看数据在这里变成了什么。',1)+
+  shell(i,header('双猫快递　/　Inference walkthrough','一封信，模型怎么回？','跟着 Michi 的请求走一遍。点亮一个站点，看数据在这里变成了什么。',1)+
     '<section class="ix-atlas"></section>'+architecture(-1,-1)+'<h2>沿途的 15 个问题</h2><p>按学习顺序探索。不同模型和服务会选用不同的优化。</p><div class="ix-floors">'+
     L.map((x,i)=>`<a href="#lens-f${i+1}">${gearPic(i)}<div><b>${pad(i+1)} · ${TOPIC[i]}</b><small>${esc(x.problem)}</small></div></a>`).join('')+
     '</div>'+sources([0,1,2,5,7,14].flatMap(i=>L[i].sources.slice(0,2))));
@@ -361,7 +361,7 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
    el.innerHTML=`<div class="ix-circuit ix-trip">${trip.map(([a,b],i)=>btn('stage',i,`<em>${pad(i+1)}</em><b>${a}</b><small>${b}</small>`,i===j)+(i===6?'':arrow)).join('')}</div>
     <div class="ix-split"><section class="ix-room"><small>第 ${j+1} 站 · ${trip[j][1]}</small><h2>${question}</h2><p>${body}</p>
      ${line(path)}${voice(j%2?'michi':'koko',steps[j])}
-     <div class="ix-prevnext">${j?btn('stage',j-1,'← 上一站'):'<span></span>'}${j<6?btn('stage',j+1,'下一站 · '+trip[j+1][0]+' →',null,'class="btn"'):a('#bench','回放 40 封信 →','btn')}</div>
+     <div class="ix-prevnext">${j?btn('stage',j-1,'← 上一站'):'<span></span>'}${j<6?btn('stage',j+1,'下一站 · '+trip[j+1][0]+' →',null,'class="btn"'):a('#bench-f'+(i+1),'回放 40 封信 →','btn')}</div>
      <div class="ix-links">${related.map(f=>nameLink(f-1)).join('')}</div></section>
     <aside class="ix-plan"><small>改一项，观察时间轴 · 教学模拟</small>
      输入词元数${row('prompt',['256','1,024','4,096'],s.prompt)}
@@ -450,9 +450,9 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
   ['评测','MLPerf Inference · Datacenter','https://mlcommons.org/benchmarks/inference-datacenter/','看清任务、场景、精度与合规条件，再比较成绩。'],
   ['论文','SPEED-Bench · ICML 2026','https://proceedings.mlr.press/v306/abramovich26a.html','检查推测解码在不同任务和并发下的收益。']
  ];
- function bench(){
+ function bench(i=14){
   let rate=2,policy=0,limit=1,pace=1,mode=1,metric=2,selected=8,logs=null,elapsed=0,price=2;
-  shell(14,header('第 15 层　/　Benchmark','为什么第 9 封突然停了？','把整段读改成分块读。第 9 封会少等多久？接着查第 10 封的首枚，看看两项时限都过关的回信有没有变多。',5)+
+  shell(i,header('第 15 层　/　Benchmark','为什么第 9 封突然停了？','把整段读改成分块读。第 9 封会少等多久？接着查第 10 封的首枚，看看两项时限都过关的回信有没有变多。',5)+
    `<div class="ix-split"><aside><section class="ix-plan"><small>01　/　控制条件</small><div class="ix-control"></div>
     <details class="ix-import"><summary>用实测记录替换模拟</summary>
      <p>每行一条已完成的请求，逗号分隔，无标题。只填数字，数据在本页计算，离开即清除。记录须来自同一测试窗口，超时和失败另报。</p>

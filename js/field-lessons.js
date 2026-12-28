@@ -25,6 +25,19 @@ window.FieldLessons=(()=>{
  const chart=(body,reason,why,extra='')=>({body,reason,why,extra});
  const ask=(title,answers,correct,tips)=>({title,answers,correct,tips});
  const scene=(name,title,story,paint,quiz=null)=>({name,title,story,paint,quiz});
+ function greedyOrder(count){
+  const candidates=['好','香','凉','吃','！'];
+  const outputTable=[[0,1,0,-1,0],[1,0,0,0,-1]];
+  const stateByPrefix={'鲑鱼｜饭团':[1,2],'鲑鱼｜饭团｜好':[-3,1],'鲑鱼｜饭团｜好｜吃':[1,-4]};
+  const prefix=['鲑鱼','饭团'],steps=[];
+  for(let i=0;i<Math.min(count+1,3);i++){
+   const state=stateByPrefix[prefix.join('｜')],scores=D.mul(state,outputTable);
+   const picked=candidates[scores.indexOf(Math.max(...scores))];
+   steps.push({prefix:[...prefix],state,scores,picked});
+   if(i<count)prefix.push(picked);
+  }
+  return {candidates,outputTable,steps,prefix};
+ }
  const lessonOne=[
   scene('点单','新订单来了，要重学一遍吗？','Michi 递来「鲑鱼饭团」。店主想要一句短评。Koko 问，碰上新订单，得先把模型再训练一遍吗？',s=>{
    const training=s.training===1;
@@ -53,24 +66,27 @@ window.FieldLessons=(()=>{
     '编号只用来找行。换了次序，鲑鱼仍查第 17 行。模型接着还要利用位置和前文，才能区分两种顺序。',
     '这张教学嵌入表每行只有三个数。真实嵌入向量可以有数千维，各维通常没有单一可直译的含义。上下文如何混进来，第 2 层会逐步算。')
   }),
-  scene('采样','相同输入为什么会有不同回答？','末位置的向量经输出层得到原始分数。让三枚候选排成一条彩带，用一颗珠子决定选谁。',s=>{
+  scene('采样','相同输入为什么会有不同回答？','回到「鲑鱼｜饭团」。上一幕用三维向量练查表。这一幕换用二维玩具模型，直接给出读完前缀的末位置向量 [1, 2]。让三枚候选排成彩带，用一颗珠子决定选谁。',s=>{
    const t=s.temp??1,u=s.lot??1,T=[.5,1,2][t],U=[.15,.6,.95][u],g=D.generation(T,U);
    const candidates=['好','香','凉'];
-   return chart(`<details class="dr-read-head"><summary>「好、香、凉」的 2、1、0 分从哪来？</summary><div class="dr-multiply"><div>${matrix([g.state])}<small>末位置向量</small></div><em>×</em><div>${matrix(g.table)}<small>输出层</small></div><em>＝</em><div>${matrix([g.logits])}<small>得分</small></div></div><p>假定末位置算出 [1, 2]。每列给一个候选打分，例如「好」得 1×0 + 2×1 = 2。下一层会算出这个向量怎样受前文影响。</p></details>`+radio('温度 T',options('temp',['0.5','1','2'],t))+bars(candidates.map((c,i)=>c+' · '+g.logits[i]),g.probs,1,pct,g.picked)+
+   return chart(`<details class="dr-read-head"><summary>「好、香、凉」的 2、1、0 分从哪来？</summary><div class="dr-multiply"><div>${matrix([g.state])}<small>末位置向量</small></div><em>×</em><div>${matrix(g.table)}<small>三个候选列</small></div><em>＝</em><div>${matrix([g.logits])}<small>得分</small></div></div><p>每列给一个候选打分。例如「好」得 1×0 + 2×1 = 2。这次只允许选「好、香、凉」，彩带在这三枚之间分配概率。第 2 层会演示注意力如何用前文更新向量。</p></details>`+radio('温度 T',options('temp',['0.5','1','2'],t))+bars(candidates.map((c,i)=>c+' · '+g.logits[i]),g.probs,1,pct,g.picked)+
     drawing('累积概率彩带，珠子落在 '+g.token,g.ends.map((end,i)=>rect(8+(g.ends[i-1]||0)*306,16,g.probs[i]*306,14,['#267461','#e98e53','#8d72a4'][i],0)).join('')+
     moving(`<circle cx="${8+306*U}" cy="23" r="7" fill="#fff4bd" stroke="#653b22" stroke-width="2.5"/>`)+txt(161,52,'抽样值 '+U+' → 「'+g.token+'」'),60)+
     options('lot',['抽到 0.15','抽到 0.60','抽到 0.95'],u)+note('P(好) = exp(2 / '+T+') ÷ 三项指数之和 ≈ '+pct(g.probs[0])),
     '分数叫 logits。Softmax 把每项除以温度后取指数，再除以总和。抽样值固定在 0.60，试着把温度从 1 调到 2。',
     '三项的原始分数始终为 2、1、0。正温度不改变它们的排名，却能改变各段长度。按概率采样通常取 [0,1) 内的均匀随机数。贪心解码直接取最高分，这个例子会一直选「好」。')
   },ask('只调高正温度，谁会换位置？',['第一名换人','概率边界移动'],1,['所有分数同除一个正数，排序保持。','概率重新分配，固定的抽样点也可能落到另一段。'])),
-  scene('回填','第一枚出来，谁把它接回去？','现在固定选择每轮分数最高的词元。点一下「生成一枚」，留意下一轮模型可以读到哪些新字。',s=>{
-   const n=s.write||0,answer=['好','吃','！'];
-   const paths=[['鲑鱼','饭团'],...answer.slice(0,n).map((_,i)=>['鲑鱼','饭团',...answer.slice(0,i+1)])];
-   return chart(`<div class="dr-loop">${paths.map((parts,i)=>`<div><span>${i===3?'结束':'第 '+(i+1)+' 遍'}</span><div>${parts.map((t,j)=>`<b class="${j>=2?'warm':''}">${t}</b>`).join('')}</div><em>${i===3?'停':i===n?'→ ？':'→ '+answer[i]}</em></div>`).join('')}</div>`+
+  scene('回填','第一枚出来，谁把它接回去？','从原订单重新开始。这次多放入「吃、！」两张候选牌，每一轮都从同样的五张里选最高分。先看分数猜一枚，再点「生成一枚」。',s=>{
+   const n=s.write||0,g=greedyOrder(n),current=g.steps.at(-1);
+   const paths=g.steps.map(step=>step.prefix);
+   if(n===3)paths.push(g.prefix);
+   return chart(`<div class="dr-loop">${paths.map((parts,i)=>`<div><span>${i===3?'结束':'第 '+(i+1)+' 遍'}</span><div>${parts.map((t,j)=>`<b class="${j>=2?'warm':''}">${t}</b>`).join('')}</div><em>${i===3?'停':i===n?'→ ？':'→ '+g.steps[i].picked}</em></div>`).join('')}</div>`+
+    equation('第 '+g.steps.length+' 遍 · 末向量 '+vec(current.state)+'<br>'+g.candidates.map((token,j)=>token+' '+fmt(current.scores[j])+' 分').join('　'))+
     options('write',[n?'从头看':'起点',n===3?'已生成三枚':'生成一枚'],n?1:0,'逐枚生成').replace('data-choice="1"','data-choice="'+Math.min(3,n+1)+'"'+(n===3?' disabled':''))+
-    note('已生成 '+n+' / 3 枚　「'+answer.slice(0,n).join('')+'」'),
-    '预填充读完整份提示，就能给出第一枚。之后每轮只把新选的词元送进去，借助缓存查看前文。图上列出每一轮可用的完整前缀。',
-    '本例按三枚上限停止，没有再预测结束符。若模型需要先采到 EOS 才停，那次预测也要算进模型调用。实际系统还能遇到停止字符串、用户中断或推测解码等情况。')
+    note('已生成 '+n+' / 3 枚　「'+g.prefix.slice(2).join('')+'」')+
+    `<details class="dr-read-head"><summary>用同一张输出表复算每一遍</summary><div class="dr-multiply"><div>${matrix([current.state])}<small>末向量 [a, b]</small></div><em>×</em><div>${matrix(g.outputTable)}<small>好、香、凉、吃、！</small></div></div><p>五张牌依次得 b、a、0、−a、−b 分。下面列出已经看到的前缀和分数。</p>${g.steps.map(step=>`<p>${step.prefix.join('｜')} → ${vec(step.state)} → ${vec(step.scores)}</p>`).join('')}</details>`,
+    '每添一枚，下一轮可读的前缀就长一枚。为方便手算，本例给每个前缀预设一个末向量。真实模型用已学好的参数从前缀算出末向量，各轮共用一张输出表。',
+    '第一遍预填充读完整份提示。使用 KV 缓存时，之后每轮送入新选的词元，并读取前文留下的键和值。这个例子在三枚上限处停止。若还要选出结束符 EOS 才停，需要多算那一遍。')
   }),
   scene('新订单','换成一句长评，要等几轮？','一条新消息有 8 枚输入，输出上限改了。只算普通自回归生成，达到上限就停。',s=>{
    const mode=s.limit??1,n=[1,3,5][mode];
@@ -81,25 +97,38 @@ window.FieldLessons=(()=>{
   },ask('输入改为 80 枚，输出 6 枚。预填充后还要解码几遍？',['5 遍','6 遍','80 遍'],0,['首枚已拿到，余 6 − 1 = 5 遍。','6 是包含预填充的总遍数。','80 是输入长度。读提示时各位置可以并行算。']))
  ];
 
- function heat(h,r,kind){
+ function heat(h,r,kind,c){
+  const current=h.rows[r],readable=Number.isFinite(current.scores[c]);
   const display=(i,j)=>{
    const a=h.rows[i],blocked=!Number.isFinite(a.scores[j]);
-   const text=blocked?'挡住':kind===0?fmt(a.scores[j]):pct(a.weights[j]);
-   return `<span class="${blocked?'dr-closed':''}" style="--p:${a.weights[j]}">${text}</span>`
+   const value=blocked?'挡住':kind===0?fmt(a.scores[j]):pct(a.weights[j]);
+   const label=words[i]+' 问 '+words[j]+'，'+value;
+   return `<button type="button" data-cell="${3*i+j}" class="dr-square${blocked?' dr-closed':''}" aria-label="${label}" aria-pressed="${i===r&&j===c}" style="--p:${a.weights[j]}">${value}</button>`
   };
-  return `<div class="dr-heat" role="table" aria-label="行是提问位置，列是被看的位置"><div role="row"><small>问 ＼ 看</small>${words.map(w=>'<b>'+w+'</b>').join('')}</div>${words.map((w,i)=>`<div role="row" class="${i===r?'current':''}"><button type="button" data-dial="row" data-choice="${i}" aria-pressed="${i===r}">${w}</button>${words.map((_,j)=>display(i,j)).join('')}</div>`).join('')}</div>`
+  const pair=`<div class="dr-track"><div><b>${words[r]} · Q</b>${vec(h.q[r])}</div><em>×</em><div><b>${words[c]} · K</b>${vec(h.k[c])}</div><em>→</em><div><b>点积</b>${fmt(current.raw[c])}</div></div>`;
+  return `<div class="dr-heat" role="group" aria-label="点格子追踪，行是提问位置，列是被看的位置"><div><small>问 ＼ 看</small>${words.map((w,j)=>'<b class="'+(j===c?'dr-column':'')+'">'+w+'</b>').join('')}</div>${words.map((w,i)=>`<div class="${i===r?'current':''}"><button type="button" data-dial="row" data-choice="${i}" aria-pressed="${i===r}">${w}</button>${words.map((_,j)=>display(i,j)).join('')}</div>`).join('')}</div>`+
+    `<div class="dr-cell-note"><div>第 ${r+1} 行问第 ${c+1} 列　·　点任意格子</div>${pair}<p>${readable?
+      '缩放为 '+fmt(current.scores[c],3)+'，行内权重为 '+pct(current.weights[c])+'。<br>'+pct(current.weights[c])+' × V '+h.v[c]+' ≈ <strong>'+fmt(current.parts[c],3)+'</strong>，加给「'+words[r]+'」。':
+      '分数缩放后被遮成 −∞。<br>权重 0 × V '+h.v[c]+' = <strong>0</strong>，这格没有贡献。'}</p></div>`
+ }
+ function stream(d,color,wide,pass=0){
+  return `<path d="${d}" stroke="${color}" fill="none" stroke-width="${wide}" stroke-linecap="round"/><path d="${d}" pathLength="100" class="dr-signal" style="--wait:${pass*.58}s" stroke="#ffeb9b" stroke-width="${Math.min(3.3,wide*.8)}" stroke-opacity=".96" stroke-linecap="round" fill="none"/>`
  }
  function web(h,r){
-  const w=h.rows[r].weights;
+  const result=h.rows[r],w=result.weights;
   const x=[54,161,268];
-  return drawing('查询从「'+words[r]+'」发出，读取三格的权重依次为 '+w.map(pct).join('、'),
+  return drawing('查询从「'+words[r]+'」发出，权重依次为 '+w.map(pct).join('、')+'。各值加权贡献依次为 '+result.parts.map(y=>fmt(y,3)).join('、')+'。总和 '+fmt(result.out,3),
    words.map((word,j)=>{
-    const weight=w[j],closed=!Number.isFinite(h.rows[r].scores[j]);
-    const color=weight>.5?'#b44f23':'#297662';
-    return (closed?'':curve('M161 35 C161 62 '+x[j]+' 49 '+x[j]+' 84',color,1+8*weight))+
-    rect(x[j]-47,84,94,52,closed?'#eae4d9':weight>.5?'#f9d5ac':'#d6e8d9',9)+
-    txt(x[j],104,word)+txt(x[j],125,closed?'不可见':pct(weight),closed?'#775c48':color,15)
-   }).join('')+rect(107,2,108,34,'#15483f',12)+txt(161,24,words[r]+' 的 Q','#fff8df',16),140)
+    const weight=w[j],warm=weight>.5,color=warm?'#aa431c':'#236551';
+    const query='M161 31 C161 56 '+x[j]+' 40 '+x[j]+' 72';
+    const value='M'+x[j]+' 152 C'+x[j]+' 180 161 164 161 197';
+    return stream(query,color,1+8*weight)+stream(value,color,1+8*weight,1)+
+     rect(x[j]-49,67,98,91,warm?'#fbe0b9':'#d9ebdb',10)+
+     txt(x[j],87,word+' · V '+fmt(h.v[j]),color,14)+txt(x[j],109,pct(weight),color,16)+
+     curve('M'+(x[j]-33)+' 118 h66',warm?'#c79b6c':'#97c0a6',1)+
+     txt(x[j],133,'贡献',color,11)+txt(x[j],151,fmt(result.parts[j],3),color,15)
+   }).join('')+rect(98,1,126,32,'#15483f',12)+txt(161,22,words[r]+' 的 Q','#fff8df',16)+
+   rect(77,190,168,33,'#174f45',11)+txt(161,212,'读回 '+fmt(result.out,3),'#fff9de',16),226)
  }
  function vectorCircle(theta,c,label,r){
   const x=84+Math.cos(theta*Math.PI/180)*r,y=74-Math.sin(theta*Math.PI/180)*r;
@@ -157,30 +186,30 @@ window.FieldLessons=(()=>{
    return chart(options('scale',['除以 √2','保留原分'],scale?0:1)+
     row(...words.map((w,i)=>item(w,fmt(r.scores[i],3))))+down+
     bars(words,r.weights,1,pct,1)+note('「追」分到 '+pct(r.weights[1])+'　·　三项合计 100%'),
-    '这里的键有 2 个数，所以用 √2。缩放缓和了分数差距，又不改变排名。下页会算出图里的百分比。',
+    '键向量有两个分量。除以 √2 是为了缓和差距，排名不会变。下一幕沿用你选的分数，算出每个百分比。',
     '在独立、零均值、单位方差的简化假设下，dₖ 项乘积求和后方差为 dₖ，典型波动约 √dₖ。除以它可控制尺度，减少 softmax 过度饱和。这并不保证真实向量彼此独立。')
   }),
   scene('归一化','三份内容怎样刚好加成一份？','固定最后一行。选一个位置，追踪它的分数怎样经过指数函数，变成总和为 1 的注意力权重。',s=>{
-   const h=D.head().rows[2],j=s.norm??1,max=Math.max(...h.scores),ex=h.scores.map(v=>Math.exp(v-max)),sum=ex.reduce((a,b)=>a+b,0);
-   return chart(options('norm',words,j)+
-    row(...ex.map((x,i)=>item('指数项 '+(i+1),fmt(x,3),i===j?'coral':'')))+
+   const scale=s.scale!==1,h=D.head(0,{scale}).rows[2],j=s.norm??1,max=Math.max(...h.scores),ex=h.scores.map(v=>Math.exp(v-max)),sum=ex.reduce((a,b)=>a+b,0);
+   return chart(options('scale',['除以 √2','保留原分'],scale?0:1)+options('norm',words,j)+
+    row(...ex.map((x,i)=>item(words[i]+' · '+fmt(h.scores[i],2),fmt(x,3),i===j?'coral':'')))+
     equation('exp('+fmt(h.scores[j],3)+' − '+fmt(max,3)+') ≈ '+fmt(ex[j],3))+
     bars(words,h.weights,1,pct,j)+note('「'+words[j]+'」≈ '+fmt(ex[j],3)+' ÷ '+fmt(sum,3)+' ＝ '+pct(h.weights[j])),
-    '这里先给一行分数都减去最大值，再取指数，各自除以指数之和。这样能避免指数过大，结果和直接算 softmax 一样。',
+    (scale?'沿用除以 √2 后的分数。':'这次不缩放，沿用原分。')+'每项减去本行最大值，再取指数，各自除以总和。这样能避免指数过大，和直接算 softmax 的结果相同。',
     '注意力在同一行的可见位置间分配份额。第 1 层输出时的 softmax 在词表候选间分配概率。公式相同，选项和用途不同。显示值四舍五入，计算使用完整精度。')
   }),
 
-  scene('遮挡','把未来的词换掉，前一格会发现吗？','固定「追」这个查询，把「毛球」那格的值从 1 改成 9。先保留遮挡，再试把它掀开。',s=>{
-   const r=s.row??1,mask=!s.unmask,kind=s.kind??1,future=!!s.future;
+  scene('遮挡','把未来的词换掉，前一格会发现吗？','回到标准的 √2 缩放。让「追」提问，只把「毛球」的 V 从 1 改成 9。先保留遮挡，再试把它掀开。',s=>{
+   const r=s.row??1,c=s.column??2,mask=!s.unmask,kind=s.kind??1,future=!!s.future;
    const a=D.head(0,{mask}),b=D.head(0,{mask,change:future?'future':'none'});
    const old=a.rows[r].out,now=b.rows[r].out;
-   return chart(options('unmask',['因果 · 遮住未来','双向 · 全可见'],+!mask)+heat(b,r,kind)+
+   return chart(options('unmask',['因果 · 遮住未来','双向 · 全可见'],+!mask)+heat(b,r,kind,c)+
     options('kind',['缩放后分数','行内权重'],kind)+options('future',['毛球 V = 1','毛球 V = 9'],+future)+
     note('「'+words[r]+'」读回的数　'+fmt(old,3)+' → <b>'+fmt(now,3)+'</b><br>差值 '+fmt(now-old,3)+'　·　点左侧词元可以换行'),
     r===2?'「毛球」正在看自己。对第三行来说，第三格已经可见，开关遮挡都一样。把它的 V 从 1 改成 9，输出会增加约 '+fmt(8*b.rows[2].weights[2],3)+'。':mask?'对「'+words[r]+'」而言，第三格在未来。掩码把它的分数设成负无穷，取指数后权重为 0。改第三格的值不会影响这一行。':'掀开遮挡后，「'+words[r]+'」可以读到第三格。把第三格的值从 1 改成 9，输出会增加约 '+fmt(8*b.rows[r].weights[2],3)+'。拿这行预测后文会泄露未来信息。',
-    '这里只干预已投影的 V，保持 Q、K 和其它 V 不变。真实替换一个词元一般会同时改变更多量。训练自回归模型时，整段可以并行计算，但每行仍受因果掩码限制。遮挡必须在行内归一化之前生效。')
+    '本图每行是一个查询，和参考视频用列摆放的方式互为转置。Q 和 K 各为 3×2，QKᵀ 是 3×3，行内归一化后乘 3×1 的 V，得到 3×1 的输出。这里只改投影后的 V，保持 Q、K 和其它 V 不变。真实替换一个词元一般会同时改变更多量。训练自回归模型时，整段可以并行计算，但每行仍受因果掩码限制。遮挡必须在行内归一化之前生效。')
   },ask('把未来位置的分数填成 0，再一起做 softmax，会完全挡住吗？',['会','不会'],1,['exp(0) 等于 1，仍占一份。','有限分数 0 的指数是 1。不可见格要排除或填成负无穷。'])),
-  scene('取值','改地址，和改内容，有什么区别？','还是「毛球」在读。试着只改「追」的键，再回到原样，只改它能交出的值。观察线条粗细和最终读数。',s=>{
+  scene('取值','改地址，和改内容，有什么区别？','恢复原始 K、V。这次由最后一格「毛球」提问。只改「追」的键或值，看看连线和读数各变了什么。',s=>{
    const j=s.change||0,h=D.head(0,{change:['none','key','value'][j]}),p=h.rows[2];
    return chart(options('change',['原样','只改 K','只改 V'],j)+web(h,2)+
     equation('追的 K = '+vec(h.k[1])+'　V = '+h.v[1])+
@@ -188,14 +217,15 @@ window.FieldLessons=(()=>{
     ['每条线的粗细表示这行权重。把每个 V 乘上它的权重，再加起来，就是这个头送回的数。','只把 K 归零，匹配分数变了。三份权重会一起重新分配，V 仍是 2、4、1。','只把 V 从 4 改为 8，三条线全没动。输出增加了 4 × '+fmt(p.weights[1],3)+' ≈ '+fmt(4*p.weights[1],3)+'。'][j],
     'Q 和 K 决定这一头如何分配权重。V 提供加权求和的内容。这条结论指当前层、当前头、固定 Q 和 K 的一次计算。后续层接到不同结果时，注意力也可能改变。')
   }),
-  scene('多头','两种读法，怎么写回同一行？','头 A 和头 B 使用不同投影，各取一份内容。让第二个头先休息，再请它上场。',s=>{
+  scene('多头','两种读法，怎么写回同一行？','恢复两头原本的投影。A 和 B 各取一份内容，先让第二个头休息，再请它上场。',s=>{
    const j=s.second??1,both=!!j,z=D.combine(2,both);
    const a=D.head().rows[2],b=D.head(1).rows[2];
+   const [da,db]=D.WO.map((line,k)=>line.map(component=>component*z.joined[k]));
    return chart(options('second',['头 B 清零','两头一起'],j)+
     row(item('头 A',fmt(a.out,3),'pine'),item('头 B',both?fmt(b.out,3):'0','coral'))+
     `<div class="dr-multiply"><div>${matrix([z.joined])}<small>拼接 · 1 × 2</small></div><em>×</em><div>${matrix(D.WO)}<small>输出投影 W<sub>O</sub> · 2 × 3</small></div></div>`+
     note('写回三维　<b>'+vec(z.delta)+'</b><br>第三项 = 0.5 × '+fmt(z.joined[0])+' − 0.5 × '+fmt(z.joined[1]))+
-    `<div class="dr-fine">A 关注份额　${a.weights.map(pct).join(' / ')}<br>B 关注份额　${b.weights.map(pct).join(' / ')}</div>`,
+    `<details class="dr-read-head"><summary>把两个头的贡献分别加回去呢？</summary><p class="dr-by-head">A　${vec(da,3)}<br>＋ B　${vec(db,3)}<br>＝　${vec(z.delta,3)}</p><p>每个头的读数乘 W<sub>O</sub> 中对应的一行，再逐项相加。与先拼接再投影相同。</p></details><div class="dr-fine">A 关注份额　${a.weights.map(pct).join(' / ')}<br>B 关注份额　${b.weights.map(pct).join(' / ')}</div>`,
     '两头在同一批输入上并行工作。先拼起各自的输出，再乘一张输出投影表。这里的「清零」发生在拼接前，头 B 的原始权重仍可对照。',
     '维度核算：输入宽度 d，h 个头各输出 dᵥ 维，拼接后 h·dᵥ 维，Wₒ 有 h·dᵥ × d 个参数。标准等宽多头且无偏置时，Q、K、V、O 四次投影共约 4d² 个参数。共享键值头会改变计数。')
   },ask('两个头各返回一个数。要和原来的三维向量相加，先做什么？',['直接把两个数相加','拼成两维，再投影回三维'],1,['两数相加只剩一个数，和原来的形状对不上。','先拼接，保留两份信息。再乘 2 行 3 列的输出投影表。'])),
@@ -204,7 +234,7 @@ window.FieldLessons=(()=>{
    const states=[D.X[2],z.delta,z.residual,z.next];
    const descriptions=['进入这一层时的原向量。','两头合并并投影后产生的增量。','原向量加上注意力增量。原信息还有一条直接通路。','逐位置小网络（MLP）算出另一份增量，再加回去，得到下一层的输入。'];
    return chart(options('second',['头 B 清零','两头一起'],+(s.second!==0))+options('block',['起点','注意力','相加','过 MLP'],i)+
-    drawing('原向量通过残差支路加回两次，依次经过注意力和 MLP',
+    drawing('注意力的增量加回输入，再把 MLP 的增量加到刚才的结果上',
      curve('M45 31 H90 M175 31 H223 M238 31 H290 V92 H237 M206 92 H173 M90 92 H43','#4c7161',2.5)+
      curve('M51 31 V5 H224 V21 M274 92 V125 H56 V105','#b94f27',2)+
      rect(8,16,55,30,i===0?'#f8ce8a':'#f1e6d0')+txt(35,36,'输入')+
@@ -253,10 +283,10 @@ window.FieldLessons=(()=>{
     j?'编码器已经读完原文。解码器用自己的查询去取原文的内容，这叫交叉注意力。图中按短语分格。':'自注意力的查询、键、值来自同一序列。写译文这一侧通常还需要遮挡未来的译文。',
     '原始 Transformer 的解码器两种注意力都有。只有解码器的语言模型也可以把源文和指令一同放在提示里翻译，这种方案未必有独立交叉注意力层。是否因果和是否跨序列是两个问题。')
   }),
-  scene('新线索','再写一枚，旧词要重新算吗？','在「小猫｜追｜毛球」后续写「跑」。固定模型、位置与前缀，看看旧三格的 K、V 能不能留给下一步。',s=>{
-   const use=s.reuse!==0;
-   return chart(options('reuse',['重算整个前缀','留下 KV'],+use)+
-    `<div class="dr-cache">${['小猫','追','毛球','跑'].map((w,i)=>`<span class="${use&&i<3?'kept':''}"><strong>${w}</strong><b>K</b><b>V</b><small>${use&&i<3?'沿用':'计算'}</small></span>`).join('')}</div>`+
+  scene('新线索','再写一枚，旧词要重新算吗？','回到「小猫｜追｜毛球」，把刚才选中的词元接在后面。固定模型、位置与前缀，旧三格的 K、V 能留下吗？',s=>{
+   const use=s.reuse!==0,both=s.second!==0,chosen=['跑','滚','跳'][D.readout(both).winner];
+   return chart(equation((both?'两头一起':'头 B 清零')+'　→　接回「'+chosen+'」')+options('reuse',['重算整个前缀','留下 KV'],+use)+
+    `<div class="dr-cache">${['小猫','追','毛球',chosen].map((w,i)=>`<span class="${use&&i<3?'kept':''}"><strong>${w}</strong><b>K</b><b>V</b><small>${use&&i<3?'沿用':'计算'}</small></span>`).join('')}</div>`+
     row(item('本轮算 K、V',(use?'1':'4')+' 格','pine'),item('新 Q 可以看','4 格','coral')),
     '未来被遮住，追加一枚不会改变原位置已算好的 K、V。留下它们就能省掉旧格的投影。新查询依然要读允许访问的旧内容。',
     '在相同参数、位置、前缀与注意力规则下复用，逐层结果可保持一致。KV 缓存会占显存。每个头也可能只看局部窗口或共享键值。FlashAttention 则通过分块减少中间读写，可以和 KV 缓存同时用。')
@@ -290,8 +320,12 @@ window.FieldLessons=(()=>{
    txt(12,99,'Koko · 报站','#954023',14,'start')+rect(x(20),114,x(last)-x(20),7,'#efdfc9',2)+
    `<circle cx="${x(20)}" cy="118" fill="#fffaf1" stroke="#974022" stroke-width="2" r="3.5"/>`+marks+
    curve('M'+x(calls[0])+' 133 v6 H'+x(calls[1])+' v-6','#a34a23',1.5)+txt(label,155,'间隔 '+gap+' ms','#903f20',13)+
-   txt(307,98,'单位 ms','#705637',12,'end'),183)+
-   `<div class="dr-fine">上次报站在 20 ms。此后依次在 ${data.calls.join('、')} ms 报完。</div>`
+   txt(307,98,'单位 ms','#705637',12,'end')+
+   `<g class="dr-cursor" transform="translate(12 0)"><path d="M0 40 V131" stroke="#133f3a" stroke-width="2.6"/><circle cx="0" cy="40" r="4" fill="#fff5bf" stroke="#133f3a" stroke-width="2"/></g>`,183)+
+   `<div class="dr-clock" data-duration="${max}" data-calls="${data.calls.join(',')}" data-arrival="${a}">
+     <div><button type="button" data-motion>慢放</button><input type="range" min="0" max="${last}" value="0" step="1" aria-label="拖动回看时间线，单位毫秒"><output>0 ms</output></div>
+     <p>准备中　·　拖动圆点或点慢放</p></div>
+    <div class="dr-fine">上次报站在 20 ms。此后依次在 ${data.calls.join('、')} ms 报完。</div>`
  }
  const lessonThree=[
   scene('首枚','光标闪了很久，是哪一步慢？','Koko 在等一句短评。先别改模型，分别加长输入和排队时间，盯住第一枚出现的红线。',s=>{
@@ -324,7 +358,7 @@ window.FieldLessons=(()=>{
     row(item('首枚 ≤ 350',r.ttft+' ms '+(r.ttft<=350?'✓':'超时'),r.ttft<=350?'pine':'coral'),item('间隔 ≤ 100',r.otherGap+' ms '+(r.otherGap<=100?'✓':'超时'),r.otherGap<=100?'pine':'coral'))+
     note('首枚　20 + 256 + '+(b-1)+' × 20 = '+r.ttft+'<br>报站间隔　'+chunk+' + 20 = '+r.otherGap+' ms'),
     '读一块，再花 20 ms 报一次站。把 256 ms 的读信时间切碎，Koko 能更早插进来。Michi 只等最后一块之前的报站。',
-    '准备的 20 ms 不占用报站位置。图画到第一枚为止，最后一次报站在图外。假设无切换开销、串行交替且每块等大。真实系统还要测并行执行、显存压力、调度开销和负载。')
+    '从 20 ms 时的上次报站算起。Michi 的首枚在 '+r.ttft+' ms 出现，最后一次报站在 '+r.calls.at(-1)+' ms 才结束，它占下方最后一个橙格。假设两种工作串行交替、分块等长且无切换开销。真实系统还要测并行度、显存压力和调度开销。')
   },ask('哪种分法同时守住两条时限？',['整封读','分 4 块','分 8 块'],1,['Michi 只等 276 ms，Koko 却要隔 276 ms。','首枚 336 ms，报站间隔 84 ms，两项都过。','间隔只有 52 ms，但首枚要等到 416 ms。'])),
   scene('新时限','换个班次，旧方案还灵吗？','新信只有 512 枚，共读 128 ms。准备 20 ms，每块后报站 20 ms。首枚限时收紧到 175 ms，两次报站仍不得相隔超过 100 ms。',s=>{
    const idx=s.plan??0,b=[1,2,4][idx],r=D.schedule({prompt:512,blocks:b,output:1});

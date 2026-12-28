@@ -257,7 +257,7 @@ function mapView(){
  <div id="regionBody" aria-live="polite"></div>
  <div class="map-tools">${Guide.map(n)}${Study.navs(n)}</div>
  <section class="basecamp"><fieldset class="lead"><legend>谁来带路？</legend>${[['michi','Michi','开战时能量 +1'],['koko','Koko','多一颗心']].map(x=>`<button data-lead="${x[0]}" aria-pressed="${st.lead===x[0]}">${face(x[0])}<span>${x[1]}<small>${x[2]}</small></span></button>`).join('')}</fieldset>
- <div class="extras">${historyLink}<a href="#wardrobe-${f.id}">${sig('wardrobe')} 试穿旅装</a><a class="web-only" href="starfall/index.html">星火绘本 · 独立星印</a><a class="web-only" href="academy/index.html">进阶实验 · 独立 32 课</a></div></section>
+ <div class="extras">${historyLink(f)}<a href="#wardrobe-${f.id}">${sig('wardrobe')} 试穿旅装</a><a class="web-only" href="starfall/index.html">星火绘本 · 独立星印</a><a class="web-only" href="academy/index.html">进阶实验 · 独立 32 课</a></div></section>
  ${postLink()}${Letters.invite()}<footer>${note()}</footer></main>`;
  function choose(i){
   $$('[data-chapter]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.chapter===i));
@@ -277,9 +277,9 @@ function mapView(){
 }
 
 function bookView(){const total=F.reduce((a,f)=>a+f.res.length,0),d=Object.keys(st.done).filter(k=>/\.r\d+$/.test(k)).length;
- app.innerHTML=nav('book')+`<main class="wrap page"><h1>课程手册</h1>${Guide.spotlight(F[picked??nextFloor()])}${Guide.map(picked??nextFloor())}${Study.navs(picked??nextFloor())}<p class="intro">15 层的讲解、机关、资源和委托都在这里，不用打怪也能看。原有书架共 ${total} 条，你学过 ${d} 条。各层另附论文、教程和讲解视频。</p><div class="trail-go"><a class="btn" href="#lab-${F[picked??nextFloor()].id}">动手实验</a>${historyLink}${expressLink()}<a href="#agents">AI Agent · 雪团的花见来信</a><span>已获守护 ${F.filter(f=>has(f.id+'.insight')).length} / 15</span></div>${CH.map((c,ci)=>`<h2>${c.n} <span class="en">${c.lv}</span></h2><div class="bookgrid">${F.filter(f=>f.ch===ci).map(f=>`<a href="#book-${f.id}">${keeper(f)}<span><b>第${NUM[f.i]}层 ${esc(f.n)}</b><span class="en">${esc(f.e)}</span></span></a>`).join('')}</div>`).join('')}</main>`}
+ app.innerHTML=nav('book')+`<main class="wrap page"><h1>课程手册</h1>${Guide.spotlight(F[picked??nextFloor()])}${Guide.map(picked??nextFloor())}${Study.navs(picked??nextFloor())}<p class="intro">15 层的讲解、机关、资源和委托都在这里，不用打怪也能看。原有书架共 ${total} 条，你学过 ${d} 条。各层另附论文、教程和讲解视频。</p><div class="trail-go"><a class="btn" href="#lab-${F[picked??nextFloor()].id}">动手实验</a>${historyLink(F[picked??nextFloor()])}${expressLink()}<a href="#agents">AI Agent · 雪团的花见来信</a><span>已获守护 ${F.filter(f=>has(f.id+'.insight')).length} / 15</span></div>${CH.map((c,ci)=>`<h2>${c.n} <span class="en">${c.lv}</span></h2><div class="bookgrid">${F.filter(f=>f.ch===ci).map(f=>`<a href="#book-${f.id}">${keeper(f)}<span><b>第${NUM[f.i]}层 ${esc(f.n)}</b><span class="en">${esc(f.e)}</span></span></a>`).join('')}</div>`).join('')}</main>`}
 function lessonView(f){const p=F[f.i-1],n=F[f.i+1];
- app.innerHTML=nav('book')+`<main class="wrap page les"><div class="top">${keeper(f)}<div><p class="en">${CH[f.ch].n}，${CH[f.ch].lv}</p><h1>第${NUM[f.i]}层 ${esc(f.n)}</h1><p class="en">${esc(f.e)}</p></div></div><p class="intro">${esc(f.goal)}</p>${Guide.spotlight(f)}<div class="trail-go"><a class="btn" href="#play-${f.id}">进入迷宫</a>${labLink(f)}${historyLink}</div>${Study.circuit(f.i,-1)}${Study.glossary(f.i)}<p class="note">手册可以随时查阅。实验和机关共用进度，石碑和守关挑战在迷宫里完成。</p><div class="lesson">${f.stele.map((_,k)=>`<section>${steleHTML(f,k)}</section>`).join('')}<section class="tr"></section><section><h2>书架：接着学</h2>${resHTML(f)}</section><section>${questHTML(f)}</section></div>${Study.protocol(f.i)}${Study.refs(f.i)}<div class="pager">${p?`<a class="btn alt" href="#book-${p.id}">上一层</a>`:'<span></span>'}<a class="btn" href="#play-${f.id}">${cleared(f)?'再玩一次':'带着问题进迷宫'}</a>${n?`<a class="btn alt" href="#book-${n.id}">下一层</a>`:''}</div></main>`;
+ app.innerHTML=nav('book')+`<main class="wrap page les"><div class="top">${keeper(f)}<div><p class="en">${CH[f.ch].n}，${CH[f.ch].lv}</p><h1>第${NUM[f.i]}层 ${esc(f.n)}</h1><p class="en">${esc(f.e)}</p></div></div><p class="intro">${esc(f.goal)}</p>${Guide.spotlight(f)}<div class="trail-go"><a class="btn" href="#play-${f.id}">进入迷宫</a>${labLink(f)}${historyLink(f)}</div>${Study.circuit(f.i,-1)}${Study.glossary(f.i)}<p class="note">手册可以随时查阅。实验和机关共用进度，石碑和守关挑战在迷宫里完成。</p><div class="lesson">${f.stele.map((_,k)=>`<section>${steleHTML(f,k)}</section>`).join('')}<section class="tr"></section><section><h2>书架：接着学</h2>${resHTML(f)}</section><section>${questHTML(f)}</section></div>${Study.protocol(f.i)}${Study.refs(f.i)}<div class="pager">${p?`<a class="btn alt" href="#book-${p.id}">上一层</a>`:'<span></span>'}<a class="btn" href="#play-${f.id}">${cleared(f)?'再玩一次':'带着问题进迷宫'}</a>${n?`<a class="btn alt" href="#book-${n.id}">下一层</a>`:''}</div></main>`;
  trial($('.tr'),f);mountMicro($('.micro'),f);
 }
 function bagView(){const x=xp(),l=level(x),a=need(l),b=need(l+1),own=owned().length;
@@ -563,8 +563,9 @@ function battle(f,after){
   ask.innerHTML=`<div class="end"><div class="duel-lanterns" role="img" aria-label="已点亮 ${lit} 盏灯，共 15 盏">${F.map(x=>`<i class="${has(x.id+'.foe')?'lit':''} ${x===f&&g?'new-light':''}"></i>`).join('')}</div>
   <p class="duel-side">灯火 ${lit} / 15 · ${f.n}</p><h2 tabindex="-1">${all?'十五盏灯，照亮了回家的路':g?'点亮了第'+NUM[f.i]+'层的灯':'再次击败'+esc(f.fn)}</h2>
   <p>${g?gain(g):'这盏灯已经亮过了。'}</p>${Trail.receipt(f)}${news}
-  ${(f.i===14||all)?'<div class="trail-go"><a class="btn" href="#agents">下一篇 · 帮雪团学会用工具</a></div>':''}
+  ${all?'<div class="trail-go"><a class="btn" href="#agents">下一篇 · 帮雪团学会用工具</a></div>':''}
   <div class="btns"><button class="btn go">${label}</button><button class="btn alt st">留在这一层</button></div>
+  ${f.i===14&&!all?'<div class="trail-go"><a href="#agents">选修 · 帮雪团学会用工具</a></div>':''}
   ${has(f.id+'.trial')?'':`<p class="note">还可以回到机关，领取${esc(f.gear.n)}。</p>`}${review()}${f.boss?`<div class="mailbonus">支线 · ${expressLink()}</div>`:''}</div>`;
   $('.go',ask).onclick=()=>{quit();location.hash=n?'#play-'+n.id:'#map'};
   $('.st',ask).onclick=()=>{quit();if(cur&&rooms.ok)toast('楼梯出现了')};topFocus()
@@ -763,11 +764,12 @@ const Trail=window.createTrail({F,Study,esc,face,gearPic,has,earn,gain,toast,mic
   st.fieldwork[id]={...mark};save()
  }});
 const Guide=window.InferenceGuide.create({F,TOPIC,esc,face,nav,gearPic,Study,Trail,
+ readNote:id=>st.notes[id],
  read:i=>st.discovery[F[i].id],write(i,mark){st.discovery[F[i].id]=mark;save()},
  done:has,solve:i=>earn(F[i].id+'.discover')
 });
 const labLink=f=>`<a href="#lab-${f.id}">${has(f.id+'.insight')?'重做实验':'动手实验'}</a>`;
-const historyLink='<a href="#history">推理时间线</a>';
+const historyLink=f=>`<a href="#history-${f.id}">推理时间线</a>`;
 const intro=f=>`<div class="metaphor story">${face(f.i%2?'koko':'michi')}<span>${esc(EP[f.i].story)}</span></div>`;
 function micro(f){
  const e=EP[f.i];
@@ -810,13 +812,13 @@ function mountMicro(el,f,progress){
 function fieldLab(f){
  const e=EP[f.i], n=F[f.i+1];
  app.innerHTML=nav('book')+`<main class="wrap field study">
- <div class="trail-head"><a href="#play-${f.id}">← 回第${NUM[f.i]}层迷宫</a>${historyLink}</div>
+ <div class="trail-head"><a href="#play-${f.id}">← 回第${NUM[f.i]}层迷宫</a>${historyLink(f)}</div>
  <div class="labtitle">${gearPic(f.i)}<div><span>第${NUM[f.i]}层 · ${f.n}　/　${esc(f.gear.n)}</span><h1>${TOPIC[f.i]}</h1></div></div>
  ${intro(f)}${Study.circuit(f.i,-1)}${Study.glossary(f.i)}
  <section class="experiment">${micro(f)}</section>
  <section class="toolstory"><p class="eyebrow">工程现场</p><h2>${esc(e.problem)}</h2><h3>${esc(e.tool)}</h3><p>${esc(e.trade)}</p>
  <details><summary>${e.year} 年 · ${esc(e.event)}</summary><p>${esc(e.history)}</p><a href="${esc(e.source)}" target="_blank" rel="noopener">读原文 ↗</a></details>
- <div class="trail-go"><a href="#book-${f.id}">本层图解</a><a href="#guide-${f.id}">过关手记</a>${[2,7,13,14].includes(f.i)?expressLink():''}<a class="web-only" href="academy/index.html#${deep[f.i]}">去进阶课程</a>${f.i===2?'<a class="web-only" href="academy/index.html#f9">分块调度实战</a>':''}</div></section>
+ <div class="trail-go"><a href="#lesson-${f.id}">继续本层图解</a><a href="#book-${f.id}">本层手册</a><a href="#guide-${f.id}">过关手记</a>${[2,7,13,14].includes(f.i)?expressLink():''}<a class="web-only" href="academy/index.html#${deep[f.i]}">去进阶课程</a>${f.i===2?'<a class="web-only" href="academy/index.html#f9">分块调度实战</a>':''}</div></section>
  ${Study.protocol(f.i)}${Study.refs(f.i)}<div class="trail-foot"><a class="btn" href="#play-${f.id}">${has(f.id+'.trial')?'继续闯关':'去迷宫拿'+f.gear.n}</a>${n?`<a href="#lab-${n.id}">下个实验 · ${TOPIC[n.i]} →</a>`:'<a href="#home">回到山门</a>'}</div></main>`;
  mountMicro($('.micro'),f)
 }
@@ -893,6 +895,7 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
   picked=+discovery[1]-1;visited=true;
   Guide.view(app,picked,discovery[2]?+discovery[2]-1:undefined);return
  }
+ const shared=h.match(/^(journey|bench)-f(\d+)$/),origin=shared&&F[+shared[2]-1];
  const page=h.match(/^(lens|history)-f(\d+)(?:-(\d+))?$/),floor=page&&F[+page[2]-1];
  if(h==='album'){Letters.album();scrollTo({top:0,behavior:'instant'});return}
  if(h==='review'){
@@ -919,7 +922,10 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
   $('[data-explore]').onclick=()=>playView(f);
   scrollTo({top:0,behavior:'instant'});return
  }
- if(floor){
+ if(origin){
+  picked=origin.i;
+  if(shared[1]==='journey')Study.journey(picked);else Study.bench(picked)
+ }else if(floor){
   picked=floor.i;
   if(page[1]==='lens')Study.lens(picked,+(page[3]||1)-1);else Study.timeline(picked+1)
  }else if(h==='journey')Study.journey();else if(h==='bench')Study.bench();else if(h==='express')expressView();else if(h==='history')Study.timeline();else if(f&&m[1]==='lab')fieldLab(f);else if(h==='guide'||(f&&m[1]==='guide'))fieldGuide(f||F[picked??nextFloor()]);else if(h==='wardrobe'||(f&&m[1]==='wardrobe'))wardrobe(f||F[picked??nextFloor()]);else if(f)lessonView(f);else if(h==='book')bookView();else if(h==='bag')bagView();else mapView();scrollTo({top:0,behavior:'instant'});if(!f&&h==='map')$('#guide').scrollIntoView({behavior:'instant'});visited=true}
