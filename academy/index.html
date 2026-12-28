@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>推理进阶实验 · AI Inference</title>
+<meta name="description" content="一张学习 AI 推理的地下城地图，共 5 个区域：序章营地 3 层、主线 26 层和 3 条支线（本地推理、Agent 团队的推理账单、模型路由），从营地一路下到深渊，主题是 vLLM 和 SGLang。点楼层查看它要打的怪物（性能问题）、获得的装备（技术）和装备带来的副作用，可以切换因果链连线，看楼层之间怎么连起来。风格像像素 RPG 的关卡选择地图，深色石墙、苔绿、砂岩、熔岩和紫色深渊。">
+<style>
+:root{color-scheme:light dark;
+--canvas:light-dark(#F7F6F2,#1B1E22);--surface:light-dark(#FFFFFF,#23272C);--tint:light-dark(#EEF1EC,#2A302E);--accent:light-dark(#E4ECE6,#2F3D39);
+--hl:light-dark(#F1EFE8,#30342F);--ink:light-dark(#2E3440,#ECEEEA);--muted:light-dark(#5F6672,#A3AAA6);--line:light-dark(#E3E5E0,#363C3A);--con:light-dark(#6F8F81,#A9C4B7);
+--rose:light-dark(#C98378,#E5A79C);
+--s1:light-dark(#F3F5F1,#22282A);--s2:light-dark(#E4ECE6,#27312E);--s3:light-dark(#CBDAD2,#2F3D39);--s4:light-dark(#9FB6AA,#3B4E47);--s5:light-dark(#5E7468,#121715);
+--onS:light-dark(#2E3440,#ECEEEA);--onD:#FFFFFF;--warn:light-dark(#a0463a,#f2a08f);--onc:light-dark(#FFFFFF,#1B1E22);
+--bg:var(--canvas);--bg2:var(--tint);--panel:var(--surface);--mute:var(--muted);--acc:var(--con);--gold:var(--con);
+--c1:var(--con);--c2:light-dark(#6B7F99,#A8B8CC);--c3:var(--ink);--c4:var(--muted);--deep:var(--tint);--line2:light-dark(#9FB6AA,#4A5E57);
+--z0:var(--s2);--z1:var(--s3);--z2:var(--s4);--z3:var(--s5);--zp:var(--s1);--disp:"Noto Sans SC",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--con)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px solid var(--con);outline-offset:2px}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.25;margin:0;letter-spacing:.01em}
+h1{font-size:clamp(30px,4.6vw,42px);font-weight:500}
+h2{font-size:clamp(20px,2.6vw,24px)}
+h3{font-size:18px;font-weight:700}
+p{margin:.4em 0}
+.mute{color:var(--mute)}
+small,.small{font-size:13px}
+
+header.top{background:var(--bg2);border-bottom:1px solid var(--line)}
+.topgrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:end}
+.sub{color:var(--mute);margin-top:8px;max-width:62ch}
+.hud{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.rank{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:220px}
+.xpbar{height:10px;background:var(--tint);border-radius:6px;overflow:hidden;margin-top:6px}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--c3),var(--warn));width:0;transition:width .6s}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 16px;min-height:44px}
+.btn.primary{background:var(--s5);border-color:var(--s5);color:var(--onD);font-weight:500}
+.btn.danger{border-color:var(--warn);color:var(--warn)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.toggles{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tg{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;min-height:40px;color:var(--mute)}
+.tg[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.mapbox{border-radius:20px;overflow:hidden;border:1px solid var(--line);background:var(--s1)}
+#map{display:block;width:100%;height:auto}
+#map text{font-family:"Noto Sans SC",sans-serif}
+#map .zt{font-size:18px;font-weight:700}
+#map .zl{font-size:13px;opacity:.85}
+#map .num{font-size:15px;font-weight:700;pointer-events:none}
+#map .lbl{font-size:14px;font-weight:500;pointer-events:none}
+#map .bs{font-size:12px;font-weight:700;pointer-events:none}
+#map .en{font-size:11px;fill:var(--muted);pointer-events:none;letter-spacing:.01em}
+.node{cursor:pointer;transition:opacity .3s}
+.node:focus{outline:none}
+.node:focus-visible .ring,.node.sel .ring{stroke:var(--ink);stroke-width:4}
+.node.locked{opacity:.72}
+.edge{fill:none;stroke-width:1.6;opacity:0;transition:opacity .3s}
+.chain .edge{opacity:.45}
+.edge.hot{opacity:.9!important}
+.edge.dimE,.crack.dimE{opacity:.06!important}
+.crack{fill:none;stroke-width:2.5;stroke-linejoin:round;opacity:.85}
+.crack.hot{opacity:1;stroke-width:4}
+
+.panel{position:sticky;top:16px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;max-height:calc(100vh - 32px);overflow:auto}
+.panel .zone{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;color:var(--onc);font-weight:700}
+.panel h3{margin:6px 0 2px;font-size:22px;font-weight:700}
+.panel .learn h3{font-size:16px;font-weight:700;margin:0}
+.row{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.row dt{color:var(--mute);font-size:14px}
+.row dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--tint);border-radius:8px;padding:4px 10px;font-size:14px;min-height:32px}
+.state{margin:12px 0;font-size:14px}
+.close{display:none}
+.node.dim{opacity:.18}
+.lens{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.lens .tg{min-height:34px;padding:5px 12px;font-size:14px}
+.ltag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12.5px;color:var(--mute);margin:0 6px 4px 0}
+.quests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.qcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 12px;align-items:start}
+.qcard input{width:22px;height:22px;margin-top:3px;accent-color:var(--con)}
+.qcard.done{border-color:var(--gold)}
+.qcard h4{margin:0;font-size:16px}.qcard h4 label{cursor:pointer}.qcard a{color:var(--con)}
+.qcard p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.qcard .meta{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.nogpu{border-color:var(--z0)!important;color:var(--z0)!important}
+@media(max-width:960px){.quests{grid-template-columns:minmax(0,1fr)}}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid var(--ink)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(calc(100% + 32px));pointer-events:none;background:var(--ink);color:var(--surface);padding:12px 18px;border-radius:12px;font-weight:700;transition:transform .35s;z-index:30;max-width:calc(100vw - 32px)}
+.toast.on{transform:translateX(-50%) translateY(0)}
+
+.zones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.zc{border-radius:14px;padding:16px;background:var(--panel);border-top:6px solid}
+.zc p{color:var(--mute);font-size:14px}
+.mock{margin-top:18px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--bg2)}
+.mockhead{padding:20px;background:var(--hl);border-bottom:1px solid var(--line)}
+.mockhead .crumb{font-size:14px;color:var(--mute)}
+.acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.act{padding:16px;border-right:1px solid var(--line)}
+.act:last-child{border-right:0}
+.act svg{width:40px;height:40px;display:block;margin-bottom:6px}
+.act p{font-size:14px;color:var(--mute);margin:4px 0 0}
+.mockfoot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;padding:14px 20px;border-top:1px solid var(--line);font-size:14px}
+.mockfoot span{color:var(--mute)}
+.bag{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.gear{background:var(--tint);border:1px solid var(--gold);color:var(--gold);border-radius:8px;padding:4px 10px;font-size:14px}
+footer{color:var(--mute);font-size:14px}
+
+
+/* floor view */
+.fhead{border-bottom:1px solid var(--line)}
+.crumb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.crumb .btn{min-height:40px;padding:6px 12px}
+.fhead h1{margin-top:14px}
+.fhead .monster{font-size:18px;margin-top:10px;max-width:60ch}
+.actnav{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:8px max(4vw,16px)}
+.actnav button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;min-height:40px}
+.actnav button b{font-weight:700;margin-right:4px}
+.asec{border-bottom:1px solid var(--line);scroll-margin-top:64px}
+.asec:nth-child(even){background:var(--bg2)}
+.alabel{font-size:14px;color:var(--mute)}
+.asec h2{margin:6px 0 12px}
+.lead{font-size:18px;max-width:68ch}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h3{margin-bottom:8px}
+.ctrl{display:grid;gap:4px;margin:10px 0}
+.ctrl label{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.ctrl output{font-family:"JetBrains Mono",monospace;color:var(--gold)}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 14px;min-height:44px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.meter{display:grid;grid-template-columns:3.6em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.meter .tr{height:14px;background:var(--tint);border-radius:7px;overflow:hidden}
+.meter .tr i{display:block;height:100%;border-radius:7px;transition:width .4s}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace}
+.tag{display:inline-block;padding:2px 10px;border-radius:8px;font-size:13px;font-weight:700;color:var(--surface);background:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{background:var(--tint);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat small{color:var(--mute);display:block}
+.stat b{font-family:"JetBrains Mono",monospace;font-size:20px;font-weight:500}
+.tl{display:flex;height:30px;border-radius:8px;overflow:hidden;margin-top:10px;background:var(--tint)}
+.tl i{display:block;height:100%;transition:width .4s}
+.note{font-size:14px;color:var(--mute);margin-top:10px}
+.warn{background:var(--accent);border:1px solid var(--acc);border-radius:12px;padding:10px 14px;margin-top:12px;font-size:15px}
+.ok{background:var(--hl);border:1px solid var(--z0);border-radius:12px;padding:10px 14px;margin-top:12px;font-size:15px}
+.insight{border-left:4px solid var(--gold);padding:6px 0 6px 14px;margin-top:14px;font-size:16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+code{font-family:"JetBrains Mono",monospace;font-size:.9em;background:var(--tint);border-radius:5px;padding:1px 5px}
+pre{background:var(--tint);border:1px solid var(--line);border-radius:12px;padding:14px;font:14px/1.55 "JetBrains Mono",monospace;white-space:pre}
+.cmd{position:relative}
+.cmd .btn{position:absolute;top:8px;right:8px;min-height:36px;padding:4px 12px;font-size:14px}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.q p{font-weight:500;margin:0 0 10px}
+.q .opts{display:grid;gap:8px}
+.q .opts button{text-align:left;border:1px solid var(--line);background:var(--tint);border-radius:10px;padding:10px 14px;min-height:44px}
+.q .opts button.right{border-color:var(--z0);background:var(--hl)}
+.q .opts button.wrong{border-color:var(--bad,var(--warn));background:var(--accent)}
+.q .fb{margin-top:10px;font-size:15px;color:var(--mute)}
+.goal{display:flex;gap:12px;align-items:center;background:var(--tint);border:1px dashed var(--gold);border-radius:14px;padding:12px 16px;margin-top:14px}
+.goal.done{border-style:solid;background:var(--accent)}
+.next{display:grid;gap:10px}
+.diag{width:100%;height:auto;display:block}
+.diag text{font-family:"Noto Sans SC",sans-serif;fill:var(--ink)}
+.chatbox{background:var(--tint);border:1px solid var(--line);border-radius:16px;padding:16px;min-height:220px}
+.msg{border-radius:12px;padding:10px 14px;margin:8px 0;max-width:92%}
+.msg.u{background:var(--accent);margin-left:auto}
+.msg.a{background:var(--tint);border:1px solid var(--line)}
+.cursor{display:inline-block;width:8px;height:1.1em;background:var(--gold);vertical-align:text-bottom;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.ticks{position:relative;height:34px;background:var(--tint);border-radius:8px;margin-top:10px;overflow:hidden}
+.ticks i{position:absolute;top:6px;bottom:6px;width:2px;background:var(--z0)}
+.ticks .wait{position:absolute;top:0;bottom:0;left:0;background:var(--accent);border-right:2px solid var(--acc)}
+.cells{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;margin-top:12px}
+.cells i{aspect-ratio:1;border-radius:3px;background:var(--tint);border:1px solid var(--tint)}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.bars{display:flex;align-items:flex-end;gap:2px;height:150px;margin-top:12px;border-bottom:1px solid var(--line)}
+.bars i{flex:1;background:var(--acc);border-radius:2px 2px 0 0;transition:height .2s}
+@media(max-width:960px){
+ .g2,.g3{grid-template-columns:minmax(0,1fr)}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stage{grid-template-columns:minmax(0,1fr)}
+ .panel{position:fixed;left:8px;right:8px;bottom:8px;top:auto;max-height:62vh;overflow:auto;z-index:20;transform:translateY(110%);transition:transform .3s;box-shadow:0 -10px 40px #0009}
+ .panel:not(.on){visibility:hidden}
+ .panel.on{transform:none}
+ .close{display:inline-flex;position:absolute;top:12px;right:12px}
+ .zones{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .acts{grid-template-columns:minmax(0,1fr)}
+ .act{border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:10px}
+ .act svg{grid-row:span 2;margin:0}
+ .act p{margin:0}
+}
+@media(max-width:600px){.topgrid{grid-template-columns:minmax(0,1fr)}.rank{min-width:0;flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.prog{display:grid;gap:8px;min-width:240px}
+.prog div{display:grid;grid-template-columns:5em minmax(0,1fr) 4em;gap:8px;align-items:center;font-size:14px}
+.prog .bar{height:8px;border-radius:4px;background:var(--tint);overflow:hidden}.prog .bar i{display:block;height:100%;background:var(--con);width:0;transition:width .4s}
+.prog b{text-align:right;font-weight:700}
+.learn{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.lhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lres{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.lres li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:8px;border-radius:12px;background:var(--tint)}
+.lres li.done{background:var(--hl)}
+.lres input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--con)}
+.lres .lk{display:inline-block;font-size:12px;font-weight:700;color:var(--con);margin-right:6px}
+.lres a{color:var(--ink);font-weight:500}
+.lres p{margin:2px 0 0}
+.learn .btn{margin-top:10px;width:100%}
+.learn.big .lres{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){.learn.big .lres{grid-template-columns:minmax(0,1fr)}}
+.guess{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;margin:12px 0 16px}
+.gsteps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.gsteps span{border-radius:8px;padding:2px 12px;font-size:13px;background:var(--tint);color:var(--muted)}
+.gsteps span.now{background:var(--s5);color:var(--onD);font-weight:500}
+.gq{font-size:17px;font-weight:700;margin:0}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin:12px 0}
+.grow input{height:44px}
+.gv{font-size:26px;font-weight:500;min-width:6em;text-align:right;color:var(--ink)}
+.gbtns{display:flex;flex-wrap:wrap;gap:8px}
+.gres:not(:empty){margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--hl)}
+.gmeter{position:relative;height:16px;border-radius:8px;background:var(--surface);margin:8px 0 4px}
+.gmeter i{position:absolute;top:-4px;width:4px;height:24px;border-radius:2px;margin-left:-2px}
+.gmeter .you{background:var(--s3)}.gmeter .real{background:var(--ink)}
+.koko{border-left:4px solid var(--con);padding-left:12px}
+.locked{filter:blur(3px);opacity:.45;pointer-events:none;user-select:none}
+@media(prefers-reduced-motion:reduce){.locked{filter:none;opacity:.25}}
+
+/* Keep long commands scrollable inside their own card. */
+#floorView{overflow-wrap:anywhere}
+#floorView select{max-width:100%}
+pre{max-width:100%;overflow-x:auto;overflow-wrap:normal}
+.cmd pre{padding-top:50px}
+#tokOut span{display:inline-block;max-width:100%}
+.course-picker{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.course-picker label{font-weight:600}
+.course-picker select{flex:1;max-width:100%;font:inherit;text-overflow:ellipsis;padding-inline:8px}
+.top nav a{display:inline-flex;align-items:center;min-height:40px}
+.top nav a:first-child{font-weight:600}
+.actnav .act-short{display:none}
+@media(max-width:760px){
+ .actnav .act-long{display:none}
+ .actnav .act-short{display:inline}
+ .actnav button{flex:1;padding-inline:0;font-size:15px;min-height:44px}
+ .cmd:before{content:"长行可左右滑动";position:absolute;top:13px;left:14px;font-size:13px;color:var(--muted)}
+}
+@media(max-width:460px){
+ .grow{grid-template-columns:minmax(0,1fr);gap:0}
+ .gv{order:-1;text-align:center;font-size:22px}
+ .gbtns .btn{width:100%}
+}
+@media(max-width:620px){
+ .course-picker label{width:100%}
+ body:has(#floorView:not([hidden])) .top .sub{display:none}
+ .topgrid{gap:8px}
+ .top h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+<header class="top band">
+ <div class="wrap topgrid">
+  <div>
+   <h1 class="nobi">推理进阶实验 <span style="font-size:.5em;color:var(--muted)">AI Inference</span></h1>
+   <p class="nobi small mute">32 节实验单独记录进度，不影响主线灯火。</p>
+   <p class="sub">请求为什么变慢了？沿着地图找瓶颈，换件装备，看哪里又要排队。每节第 3 幕先估一个数，估得够准就通关。看完资料，还可以标记为学完。</p>
+   <nav class="nobi" aria-label="Michi 和 Koko 的冒险" style="display:flex;gap:6px 16px;flex-wrap:wrap;font-size:16px;margin-top:8px">
+    <a href="../index.html#map">← 回双猫主线</a>
+    <a href="../starfall/index.html">星火绘本</a>
+    <a href="../index.html#wardrobe">双猫试装间</a>
+   </nav>
+  </div>
+  <div class="hud"><div class="prog" aria-label="进度">
+   <div><span class="small mute">已通关</span><span class="bar"><i id="pgCf"></i></span><b id="pgC">0</b></div>
+   <div><span class="small mute">已学完</span><span class="bar"><i id="pgLf"></i></span><b id="pgL">0</b></div>
+  </div></div>
+ </div>
+</header>
+
+<div id="mapView">
+<main class="band">
+ <div class="wrap">
+  <form class="course-picker nobi">
+   <label for="lesson-choice">直达实验</label>
+   <select id="lesson-choice" class="btn"></select>
+   <button type="submit" class="btn primary">进入</button>
+  </form>
+  <div class="toggles" role="group" aria-label="地图视图">
+   <button class="tg" id="tgDrop" aria-pressed="false">让请求往下掉</button>
+   <button class="tg" id="tgChain" aria-pressed="false">显示前置关系</button>
+  </div>
+  <div class="lens nobi" role="group" aria-label="三层视角筛选">
+   <span class="small mute">三层视角：</span>
+   <button class="tg" data-lens="" aria-pressed="true">全部</button>
+   <button class="tg" data-lens="fd" aria-pressed="false">地基</button>
+   <button class="tg" data-lens="hw" aria-pressed="false">硬件层 Infra</button>
+   <button class="tg" data-lens="rt" aria-pressed="false">运行时 Runtime</button>
+   <button class="tg" data-lens="en" aria-pressed="false">引擎与工具 vLLM / SGLang</button>
+   <button class="tg" data-lens="sv" aria-pressed="false">路由与服务 Serving</button>
+  </div>
+  <div class="legend">
+   <span>粉色裂缝：装备的副作用，也是请求掉进下一层的路</span>
+   <span>灰绿粗边框：已通关</span>
+   <span>右上角打勾：已学完</span>
+   <span>虚线框：支线</span>
+  </div>
+  <div class="stage" style="margin-top:14px">
+   <div class="mapbox"><svg id="map" viewBox="0 0 800 1950" role="img" aria-label="AI 推理地下城剖面图：营地、地表、迷宫、熔岩、深渊五层越往下越深，楼层之间用装备的副作用连成裂缝"></svg></div>
+   <aside class="panel" id="panel" aria-live="polite">
+    <button class="btn close" id="closeP" aria-label="关闭">关闭</button>
+    <div id="pbody"></div>
+   </aside>
+  </div>
+ </div>
+</main>
+
+<section class="band" style="background:var(--bg2);border-top:1px solid var(--line)">
+ <div class="wrap">
+  <h2>实战任务板</h2>
+  <p class="mute">地下城里练的是直觉，任务板上是离开页面后真的去做的事。很多推理的 bug 在路由和服务层，不需要 GPU 也能上手。勾选会保存在这台设备上。</p>
+  <p class="small" id="qprog"></p>
+  <div class="quests" id="quests"></div>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">每层都可以直接进入，前置没通关也能先看。猜测题和模拟器里的耗时、显存数字都按理想模型估算，是教学近似，不是真实压测。通关和学完的记录只存在这台设备的浏览器里。</div></footer>
+</div>
+<div id="floorView" hidden></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="bi.js"></script>
+<script src="learn.js"></script>
+<script src="guess.js"></script>
+<script>
+{
+const Z=[
+ {n:'营地',lv:'L0 序章',c:'var(--s1)',bg:'var(--s1)',d:'先修地基：神经网络与 softmax、Transformer 的形状、GPU 入门。推理里的算力和显存都从这里来。'},
+ {n:'地表',lv:'L1 入门',c:'var(--s2)',bg:'var(--s2)',d:'建立「为什么慢」的直觉：GPU 到底在忙什么、在等什么。'},
+ {n:'迷宫',lv:'L2 中级',c:'var(--s3)',bg:'var(--s3)',d:'核心调度与显存管理：批处理、分页、前缀缓存、结构化输出。'},
+ {n:'熔岩',lv:'L3 高级',c:'var(--s4)',bg:'var(--s4)',d:'把每一步做快：kernel、CPU 开销、量化、投机解码、并行与 MoE。'},
+ {n:'深渊',lv:'L4 专家',c:'var(--s5)',bg:'var(--s5)',d:'集群级系统：PD 分离、多级 KV 缓存、路由、大规模专家并行、源码。'}
+];
+const EN_={"p1": "Neural Network Basics", "p2": "Transformer Anatomy", "p3": "GPU Basics", "s1": "Local & Edge Inference", "s2": "Agent Team Inference Bill", "s3": "Model Router: Pick the Model per Task", "f1": "Request Journey", "f2": "Prefill & Decode", "f3": "KV Cache", "f4": "Inference Metrics", "f5": "Roofline", "f6": "First Deployment", "f7": "Continuous Batching", "f8": "PagedAttention", "f9": "Chunked Prefill", "f10": "Prefix Caching", "f11": "Scheduling & Preemption", "f12": "Structured Output", "f13": "Multi-turn Tuning", "f14": "Attention Kernels", "f15": "CPU Overhead", "f16": "Quantization", "f17": "Speculative Decoding", "f18": "TP / PP / DP", "f19": "MoE & Expert Parallelism", "f20": "8-GPU MoE", "f21": "PD Disaggregation", "f22": "Tiered KV Cache", "f23": "Cluster Routing", "f24": "Large-scale EP", "f25": "Source Code Tour", "f26": "Agent Inference Layer"};
+const F=[
+ ['p1',0,'神经网络与 softmax','神经网络基础：前向传播、softmax、损失与梯度','模型输出的到底是什么？为什么推理只要前向传播？','前向传播','每一层都是矩阵乘，矩阵的形状决定了算力和显存',[],['p2']],
+ ['p2',0,'Transformer 解剖','Transformer 解剖：层、头、KV 和参数量','为什么说推理的一切都从 Transformer 的形状来？','形状透视','KV 缓存跟着层数、KV 头数和上下文长度一起涨',['p1'],['f1','f3']],
+ ['p3',0,'GPU 入门','GPU 入门：SM、线程束、显存层级','GPU 为什么快，又为什么经常在等数据？','硬件地图','搬数据比算数据贵，要学会判断瓶颈在哪',[],['f5','f14']],
+ ['f1',1,'请求旅程','一次请求的旅程：token、分词、自回归','模型到底是怎么「说话」的？','自回归生成','第一个字和后面的字，速度差了很多',['p2'], ['f2']],
+ ['f2',1,'预填充与解码','Prefill 与 Decode','为什么第一个字慢、后面的字快？','两阶段视角','decode 每一步都要用到全部历史 token 的 K 和 V',['f1'],['f3','f4']],
+ ['f3',1,'键值缓存','KV Cache：用显存换计算','怎样不重复计算历史 token？代价是什么？','KV Cache','显存随上下文长度和并发数线性上涨',['f2'],['f5','f8']],
+ ['f4',1,'推理指标','推理指标：TTFT、TPOT、吞吐、Goodput','怎么衡量「快」和「省」？','指标罗盘','延迟和吞吐互相冲突，要知道硬件的极限在哪',['f2'],['f5']],
+ ['f5',1,'屋顶线模型','GPU 与 Roofline','为什么 GPU 算力闲着，却还是慢？','Roofline 透视镜','decode 批太小时 GPU 吃不饱，必须把批做大',['f2','f3','p3'],['f7','s1']],
+ ['f6',1,'首次部署','Boss：第一次部署与压测','把 vLLM 和 SGLang 都跑起来并测出指标','部署徽章','',['f1','f2','f3','f4','f5'],[],1],
+ ['s1',1,'本地推理','支线：本地与边缘推理（M1 MacBook 上跑模型）','没有 GPU 集群，怎么动手练推理？','本地实验台','',['f5'],[],0,1],
+ ['f7',2,'连续批处理','连续批处理（Continuous Batching）','静态批里，短请求要陪长请求等到最后','连续批处理','KV 显存按最大长度预留，碎片多，批开不大；长 prompt 一进来就卡住大家',['f5'],['f8','f9']],
+ ['f8',2,'分页注意力','PagedAttention','KV 预分配导致显存碎片、批开不大','分页 KV','块能共享了，可重复的系统提示词还在被反复重算',['f3','f7'],['f10']],
+ ['f9',2,'分块预填充','分块预填充（Chunked Prefill）','一个长 prompt 进来，所有人的 decode 都卡住','分块预填充','prefill 和 decode 还是挤在同一批卡上互相拖累',['f7'],['f21']],
+ ['f10',2,'前缀缓存','前缀缓存 vs RadixAttention','系统提示词、多轮历史被反复重算','前缀树','前缀太多，GPU 显存装不下；多副本时缓存命中被打散',['f8'],['f22','f23']],
+ ['f11',2,'调度与抢占','调度与抢占','显存不够时谁先跑、谁被踢出去','调度器','调度跑在 CPU 上，GPU 开始等 CPU',['f7','f8','f9','f10'],['f15']],
+ ['f12',2,'结构化输出','结构化输出','怎样保证输出一定是合法 JSON，又不变慢','语法约束','每一步多一次掩码计算，也压在 CPU 上',['f1'],['f15']],
+ ['f13',2,'多轮调优','Boss：Agent 多轮负载调优','同一套参数下，把多轮 Agent 流量的 TTFT 压下来','调参徽章','',['f7','f8','f9','f10','f11','f12'],[],1],
+ ['f14',3,'注意力 Kernel','注意力 Kernel：FlashAttention、FlashInfer、MLA','注意力在显存里读写太多','高速 Kernel','kernel 快了，CPU 下发指令的开销反而显形',['f5','f8'],['f15']],
+ ['f15',3,'CPU 开销','CPU 开销：CUDA Graph、torch.compile、重叠调度','GPU 在等 CPU 发号施令','CUDA Graph','每一步还是只出一个 token',['f11'],['f17']],
+ ['f16',3,'量化','量化：权重、激活、KV Cache','模型太大、显存太贵','量化','精度可能下降，需要评测',['f3','f5'],[]],
+ ['f17',3,'投机解码','投机解码','decode 一步只出一个 token，太慢','投机解码','草稿被拒会浪费算力，高并发时收益变小',['f2','f5'],[]],
+ ['f18',3,'三种并行','张量 / 流水线 / 数据并行','一张卡放不下或扛不住','并行阵法','张量并行把 MoE 的专家切得太碎，通信变重',['f5'],['f19']],
+ ['f19',3,'MoE 与专家并行','MoE 与专家并行','万亿参数的 MoE 怎么跑','专家并行','all-to-all 通信和专家负载不均',['f18'],['f21','f24']],
+ ['f20',3,'8 卡 MoE','Boss：在一台 8 卡机上部署一个大 MoE 模型','选并行方式、量化和投机策略','部署徽章','',['f14','f15','f16','f17','f18','f19'],[],1],
+ ['f21',4,'PD 分离','PD 分离（Prefill-Decode Disaggregation）','Prefill 和 Decode 抢同一批 GPU，互相拖累','PD 分离','KV 要跨机器传输，缓存散在多台机器上',['f9','f19'],['f22','f24']],
+ ['f22',4,'多级 KV 缓存','多级 KV 缓存与 KV 传输','前缀太多，GPU 显存装不下','多级缓存','缓存分散在多个副本，请求不知道该发给谁',['f10','f21'],['f23']],
+ ['f23',4,'集群路由','集群路由与弹性伸缩','多副本时，请求该发给谁','缓存感知路由','',['f10','f22'],['s2','s3']],
+ ['f24',4,'大规模专家并行','大规模 MoE 实战：TBO、EPLB、DeepGEMM','通信把计算拖垮、专家负载不均','双批重叠','',['f19','f21'],[]],
+ ['f25',4,'源码通读','源码通读：vLLM V1 与 SGLang 运行时','把所有概念对应到真实代码','源码地图','',['all'],[]],
+ ['f26',4,'Agent 推理层','最终 Boss：为一个 Agent 平台设计推理层','结合你自己的业务做端到端设计','推理大师','',['all'],[],1],
+ ['s2',4,'Agent 团队账单','支线：Agent 团队的推理账单（读 Anthropic 报告）','几百个 Agent 组队干活，推理池要多大？加 Agent 一定更快吗？','容量账本','',['f23'],[],0,1],
+ ['s3',4,'模型路由','支线：模型路由，按任务挑模型（读 Claude 模型路由文章）','改语法和做规划都用最强的模型吗？按任务选模型，中途换模型为什么贵？','路由罗盘','',['f23'],[],0,1]
+].map(a=>({e:EN_[a[0]],id:a[0],z:a[1],s:a[2],t:a[3],q:a[4],gear:a[5],side:a[6],deps:a[7],next:a[8],boss:!!a[9],sq:!!a[10],n:a[0][0]==='p'?+a[0].slice(1)-4:a[0][0]==='s'?({s1:5.5,s2:23.5,s3:23.6})[a[0]]:+a[0].slice(1)})).map(f=>(f.lab=f.id[0]==='f'?'F'+f.n:f.id.toUpperCase(),f.num=f.id[0]==='f'?String(f.n):f.lab,f));
+const BUILT=['p1','p2','p3','s1','s2','s3',...Array.from({length:26},(_,i)=>'f'+(i+1))];
+const byId=Object.fromEntries(F.map(f=>[f.id,f]));
+const LAY={fd:'地基',hw:'硬件',rt:'运行时',en:'引擎与工具',sv:'路由与服务'};
+const LAYOF={s2:'sv',s3:'sv rt',p1:'fd',p2:'fd rt',p3:'hw',s1:'hw en',f1:'fd sv',f2:'rt',f3:'rt',f4:'sv',f5:'hw',f6:'en',f7:'en rt',f8:'rt en',f9:'en rt',f10:'rt en',f11:'en',f12:'en',f13:'sv en',f14:'hw rt',f15:'hw en',f16:'rt hw',f17:'en',f18:'hw',f19:'hw en',f20:'hw en',f21:'sv rt',f22:'rt sv',f23:'sv',f24:'hw sv',f25:'en',f26:'sv en'};
+F.forEach(f=>f.lay=(LAYOF[f.id]||'').split(' ').filter(Boolean));
+let lens='';
+F.forEach(f=>{if(f.deps[0]==='all')f.deps=F.filter(g=>g.n<f.n&&!g.sq&&g.id[0]==='f').map(g=>g.id)});
+
+const KEY='infer-dungeon-v2';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let st=load()||{cleared:[]};
+st.stars=st.stars||{};st.learn=st.learn||{items:{},floors:{}};
+const isC=id=>st.cleared.includes(id);
+const isOpen=f=>!isC(f.id)&&f.deps.every(isC);
+const RES=window.LEARN||{};
+const resOf=id=>RES[id]||[];
+const isL=id=>!!st.learn.floors[id];
+const itemDone=u=>!!st.learn.items[u];
+const learnCount=id=>resOf(id).filter(r=>itemDone(r.u)).length;
+
+/* geometry：剖面图，越往下越深 */
+const ZH=390,XS=[120,300,480,660],PW=152,PH=50;
+const pos={};
+[0,1,2,3,4].forEach(z=>{
+ const fl=F.filter(f=>f.z===z);
+ fl.forEach((f,i)=>{const r=Math.floor(i/4),c=i%4;const col=r%2?3-c:c;pos[f.id]=[XS[col],z*ZH+130+r*150]});
+});
+const map=document.getElementById('map');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const dark=z=>z>=4;
+const ZF=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)'];
+function crack(a,b){
+ const [x1,y1]=pos[a],[x2,y2]=pos[b];const sy=y1+PH/2,ey=y2-PH/2;
+ if(Math.abs(y2-y1)<10){const dir=x2>x1?1:-1,sx=x1+dir*PW/2,ex=x2-dir*PW/2,mx=(sx+ex)/2;return `M${sx} ${y1} L${mx-6} ${y1-7} L${mx+6} ${y1+7} L${ex} ${y2}`}
+ const mx=(x1+x2)/2,my=(sy+ey)/2;
+ return `M${x1} ${sy} L${(x1+mx)/2+8} ${(sy+my)/2} L${mx-8} ${my} L${(mx+x2)/2+8} ${(my+ey)/2} L${x2} ${ey}`;
+}
+function draw(){
+ let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
+ Z.forEach((z,i)=>{const y=i*ZH;
+  s+=`<rect x="0" y="${y}" width="800" height="${ZH}" fill="${ZF[i]}"/>`;
+  if(i)s+=`<path d="M0 ${y} ${Array.from({length:16},(_,k)=>`L${k*52+26} ${y+(k%2?6:-6)}`).join(' ')} L800 ${y}" stroke="${dark(i)?'var(--s5)':'var(--s4)'}" stroke-width="2" fill="none" opacity=".35"/>`;
+  s+=`<text class="zt" x="20" y="${y+34}" fill="${dark(i)?'var(--onD)':'var(--onS)'}">${esc(z.n)}</text><text class="zl" x="20" y="${y+56}" fill="${dark(i)?'var(--onD)':'var(--onS)'}">${esc(z.lv)}</text>`;
+ });
+ F.forEach(f=>f.deps.forEach(d=>{
+  if(byId[f.id].deps.length>8)return;
+  const [x1,y1]=pos[d],[x2,y2]=pos[f.id];const mx=(x1+x2)/2+(y2-y1)*.12,my=(y1+y2)/2-(x2-x1)*.12;
+  s+=`<path class="edge" data-a="${d}" data-b="${f.id}" stroke="${dark(f.z)?'var(--onD)':'var(--ink)'}" marker-end="url(#ah)" d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}"/>`;
+ }));
+ F.forEach(f=>(f.next||[]).forEach(n=>{if(!pos[n])return;
+  s+=`<path class="crack" data-a="${f.id}" data-b="${n}" stroke="var(--rose)" d="${crack(f.id,n)}"/>`;
+ }));
+ F.forEach(f=>{
+  const [x,y]=pos[f.id],dk=dark(f.z),cl=isC(f.id),op=isOpen(f),ln=isL(f.id),nr=resOf(f.id).length,nd=learnCount(f.id);
+  const fill=cl?'var(--tint)':'var(--surface)';
+  const stroke=cl?'var(--con)':'var(--line2)';
+  const txt='var(--ink)';
+  const bx=x-PW/2,by=y-PH/2;
+  const ck=ln?`<g class="ck" aria-hidden="true"><circle cx="${bx+PW-4}" cy="${by+4}" r="12" fill="var(--hl)" stroke="var(--ink)" stroke-width="2"/><path d="M${bx+PW-10} ${by+4} l4 4 l8 -8" stroke="var(--ink)" stroke-width="2.6" fill="none"/></g>`:'';
+  const prog=!ln&&nd?`<rect x="${bx+12}" y="${by+PH-4}" width="${(PW-24)*nd/nr}" height="3" rx="1.5" fill="var(--con)"/>`:'';
+  const st2=cl?'已通关':op?'可以挑战':'前置未通关';
+  s+=`<g class="node${f.sq?' sq':''} ${cl?'cleared':op?'open':'locked'}" data-id="${f.id}" tabindex="0" role="button" aria-label="${esc(f.lab+' '+f.t+'（'+f.e+'），'+st2+(ln?'，已学完':nd?`，资源学完 ${nd} / ${nr}`:''))}" data-lay="${f.lay.join(' ')}">`+
+   `<rect class="ring" x="${bx}" y="${by}" width="${PW}" height="${PH}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${cl?3:1.5}"${f.sq?' stroke-dasharray="6 4"':''}/>`+
+   `<text class="num" x="${bx+14}" y="${y+1}" fill="${txt}">${f.lab}</text><text class="lbl" x="${bx+14+(f.lab.length>2?40:30)}" y="${y+1}" fill="${txt}">${esc(f.s.length>7?f.s.slice(0,7)+'…':f.s)}</text><text class="en" x="${bx+14}" y="${y+16}">${esc(f.e.length>21?f.e.slice(0,20)+'…':f.e)}</text>${f.boss?`<text class="bs" x="${bx+PW-12}" y="${by-6}" text-anchor="end" fill="${txt}">Boss</text>`:''}${prog}${ck}</g>`;
+ });
+ s+=`<circle id="tok" cx="${pos.f1[0]}" cy="${pos.f1[1]-PH/2-14}" r="9" fill="var(--rose)" stroke="var(--surface)" stroke-width="3" opacity="0"/>`;
+ map.innerHTML=s;
+ applyLens();
+ map.querySelectorAll('.node').forEach(g=>{
+  g.addEventListener('click',()=>select(g.dataset.id));
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(g.dataset.id)}});
+ });
+ if(sel)mark(sel);
+}
+
+// The 800-unit map is hard to tap on a narrow screen. Give every lesson
+// a keyboard and touch path that uses the same IDs and progress records.
+const picker=document.getElementById('lesson-choice');
+for(const [i,z] of Z.entries()){
+ const group=document.createElement('optgroup');
+ group.label=z.n+' · '+z.lv;
+ for(const f of F.filter(f=>f.z===i))group.append(new Option(f.lab+' · '+f.s,f.id));
+ picker.append(group)
+}
+picker.form.addEventListener('submit',e=>{e.preventDefault();goFloor(picker.value)});
+let sel=null;
+const panel=document.getElementById('panel'),pbody=document.getElementById('pbody');
+function chip(id){const g=byId[id];return `<button class="chip" data-go="${g.id}">${g.lab} ${esc(g.s)}</button>`}
+function applyLens(){map.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!!lens&&!n.dataset.lay.split(' ').includes(lens)));map.querySelectorAll('.edge,.crack').forEach(e=>e.classList.toggle('dimE',!!lens&&!(byId[e.dataset.a].lay.includes(lens)&&byId[e.dataset.b].lay.includes(lens))))}
+function mark(id){
+ map.querySelectorAll('.node').forEach(n=>n.classList.toggle('sel',n.dataset.id===id));
+ map.querySelectorAll('.edge,.crack').forEach(e=>e.classList.toggle('hot',e.dataset.a===id||e.dataset.b===id));
+}
+/* 学习资源清单：面板和楼层页共用 */
+function learnHTML(id,compact){
+ const rs=resOf(id),nd=learnCount(id),ln=isL(id);
+ if(!rs.length)return '';
+ return `<div class="learn" data-learn="${id}"><div class="lhead"><h3>${compact?'这一层的课程和视频':'推荐课程和视频'}</h3><span class="small mute">已看完 ${nd} / ${rs.length}</span></div>`+
+  `<ul class="lres">${rs.map((r,i)=>`<li class="${itemDone(r.u)?'done':''}"><input type="checkbox" id="lr-${id}-${i}" data-u="${esc(r.u)}"${itemDone(r.u)?' checked':''} aria-label="${esc('标记看完：'+r.n)}"><div><span class="lk">${esc(r.k)}</span><a class="nobi" href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.n)}</a><p class="small mute nobi">${esc(r.s)}${r.d?' · '+esc(r.d):''}</p>${compact?'':`<p class="small">${esc(r.w)}</p>`}</div></li>`).join('')}</ul>`+
+  `<p class="small mute" style="margin-top:8px">动手实验在这一层的第 5 幕；看完的打勾会保存在这台设备上。</p>`+
+  `<button class="btn${ln?'':' primary'}" type="button" data-lf="${id}" aria-pressed="${ln}">${ln?'已学完，点一下取消':'标为学完'}</button></div>`;
+}
+function bindLearn(root,id,after){
+ root.querySelectorAll(`[data-learn="${id}"] input[data-u]`).forEach(b=>b.addEventListener('change',()=>{
+  if(b.checked)st.learn.items[b.dataset.u]=1;else delete st.learn.items[b.dataset.u];
+  const rs=resOf(id);if(b.checked&&!isL(id)&&rs.length&&rs.every(r=>itemDone(r.u))){st.learn.floors[id]=1;say(`${byId[id].lab} 的资源都看完了，已标为学完`)}
+  save();draw();hud();after&&after();
+ }));
+ root.querySelectorAll(`[data-lf="${id}"]`).forEach(b=>b.addEventListener('click',()=>{
+  if(isL(id))delete st.learn.floors[id];else{st.learn.floors[id]=1;say(`${byId[id].lab} 已标为学完，地图上打了勾`)}
+  save();draw();hud();after&&after();
+ }));
+}
+function select(id){
+ if(sel!==id)panel.scrollTop=0;
+ sel=id;picker.value=id;const f=byId[id],z=Z[f.z],cl=isC(id),op=isOpen(f);
+ const deps=f.deps.length>8?`<span class="mute">前面全部楼层</span>`:f.deps.length?`<div class="chips">${f.deps.map(chip).join('')}</div>`:'<span class="mute">无，从这里开始</span>';
+ const nx=f.next.length?`<div class="chips">${f.next.map(chip).join('')}</div>`:'';
+ const miss=f.deps.filter(d=>!isC(d)).map(d=>byId[d].lab);
+ const stTxt=cl?'已通关：第 3 幕的猜测猜中了。':op?'可以挑战：进入后先猜，猜得够准就通关。':`前置还没通关：${miss.length>6?miss.slice(0,6).join('、')+' 等 '+miss.length+' 层':miss.join('、')}。也可以先进去看。`;
+ pbody.innerHTML=`<p class="small mute nobi">${esc(z.n)} · ${esc(z.lv)}${f.boss?' · Boss':''}${f.sq?' · 支线':''}</p>
+ <h3>${f.lab} ${esc(f.t)}</h3>
+ <p class="state">${esc(stTxt)}</p>
+ <dl style="margin:0">
+ <div class="row"><dt>拖慢请求的怪</dt><dd>${esc(f.q)}</dd></div>
+ <div class="row"><dt>拿到的装备</dt><dd><b>${esc(f.gear)}</b></dd></div>
+ ${f.side?`<div class="row"><dt>装备的副作用</dt><dd>${esc(f.side)}${nx?'<div style="margin-top:8px"><span class="small mute">掉进</span> '+nx+'</div>':''}</dd></div>`:''}
+ <div class="row"><dt>前置</dt><dd>${deps}</dd></div>
+ </dl>
+ <div style="margin-top:12px"><button class="btn primary" data-enter="${id}">进入 ${f.lab}</button></div>
+ ${learnHTML(id,true)}`;
+ pbody.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{select(b.dataset.go);const n=map.querySelector(`[data-id="${b.dataset.go}"]`);n&&n.scrollIntoView({block:'center',behavior:rmq()?'auto':'smooth'})}));
+ pbody.querySelectorAll('[data-enter]').forEach(b=>b.addEventListener('click',()=>{location.hash='#'+b.dataset.enter}));
+ bindLearn(pbody,id,()=>select(id));
+ if(window.BI)BI.apply(pbody);
+ panel.classList.add('on');
+ mark(id);
+}
+const rmq=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const toast=document.getElementById('toast');let tt;
+function say(t){toast.textContent=t;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),2600)}
+function clear(id){
+ if(isC(id))return;
+ const before=F.filter(isOpen).map(f=>f.id);
+ st.cleared.push(id);save();
+ const now=F.filter(f=>isOpen(f)&&!before.includes(f.id)).map(f=>f.lab);
+ const f=byId[id];
+ say(`猜中了，通关 ${f.lab}，拿到「${f.gear}」`+(now.length?`，可以挑战 ${now.join('、')}`:''));
+ draw();hud();
+}
+function hud(){
+ const total=F.length,nc=st.cleared.filter(id=>byId[id]).length,nl=F.filter(f=>isL(f.id)).length;
+ document.getElementById('pgC').textContent=`${nc} / ${total}`;
+ document.getElementById('pgL').textContent=`${nl} / ${total}`;
+ document.getElementById('pgCf').style.width=(nc/total*100)+'%';
+ document.getElementById('pgLf').style.width=(nl/total*100)+'%';
+}
+document.getElementById('closeP').addEventListener('click',()=>panel.classList.remove('on'));
+const tgC=document.getElementById('tgChain');
+tgC.addEventListener('click',()=>{const on=tgC.getAttribute('aria-pressed')!=='true';tgC.setAttribute('aria-pressed',on);map.classList.toggle('chain',on)});
+/* 让请求往下掉：沿 KV 显存这条线 */
+const DROP=['f1','f2','f3','f8','f10','f22','f23'];let dtm=null;
+document.getElementById('tgDrop').addEventListener('click',()=>{
+ clearInterval(dtm);const tok=document.getElementById('tok');tok.setAttribute('opacity','1');let k=0;
+ const go=()=>{const id=DROP[k];tok.setAttribute('cx',pos[id][0]);tok.setAttribute('cy',pos[id][1]-PH/2-14);select(id);
+  const n=map.querySelector(`[data-id="${id}"]`);n&&n.scrollIntoView({block:'center',behavior:rmq()?'auto':'smooth'});k++;if(k>=DROP.length)clearInterval(dtm)};
+ if(rmq()){k=DROP.length-1;go()}else{go();dtm=setInterval(go,1100)}
+});
+
+const QUESTS=[
+ ['q1','在自己电脑上跑一个 3B 模型','用 llama.cpp、MLX 或 Ollama 跑一个 4-bit 量化的 3B 模型，记下每秒出多少个 token，和 S1 支线的估算对比。','hw en',['s1','f15'],1],
+ ['q2','手算 KV 缓存','挑一个开源模型的 config.json，按 2 × 层数 × KV 头数 × 头维度 × 字节数 算出每个 token 的 KV 字节，再用 P2 的形状透视核对。','fd rt',['p2','f3'],1],
+ ['q3','读 nano-vllm','大约 1200 行的极简 vLLM 实现。读懂调度器、块管理器和 CUDA Graph 三块，各写一段笔记。','en',['f7','f8','f15'],1],
+ ['q4','读 Anatomy of vLLM','对照官方博客 <a class="nobi" href="https://vllm.ai/blog/anatomy-of-vllm" target="_blank" rel="noopener">Anatomy of vLLM</a> 画一张 V1 引擎的数据流图：API server → EngineCore → Scheduler → Worker。','en',['f25'],1],
+ ['q5','写一个迷你路由器','先写轮询，再写最少排队，再加前缀感知和二选一，用 F23 的模拟器参数跑同一组请求，比较命中率和 TTFT。','sv',['f23'],1],
+ ['q6','给网关写契约测试和故障注入','照帖子作者的教程 <a class="nobi" href="https://saylee21.github.io/inference-infra-from-zero/" target="_blank" rel="noopener">Inference Infrastructure from Zero</a> 第 2 天的思路：定好请求和流式响应的契约，再注入超时、断流、坏数据等故障，看网关是否守住契约。','sv',['f1','f26'],1],
+ ['q7','压一次基准','用 vllm bench serve 或 sglang.bench_serving 压同一个模型，画出 TTFT、ITL 和吞吐随并发变化的曲线，对照 F4 的指标和 F6 Boss 关。','en hw',['f4','f6'],0],
+ ['q8','给 EngineCore 抓一次火焰图','用 py-spy 抓 vLLM 引擎进程，找出 CPU 时间花在调度、采样还是 detokenize 上。','en',['f15','f25'],0],
+ ['q9','修一个 good first issue','在 vLLM、SGLang、AIBrix 或 llm-d 的 GitHub 上挑一个 <span class="nobi">good first issue</span>。路由、配置、API 兼容类问题多数不需要 GPU。','sv en',['f23','f26'],1],
+ ['q10','读或写一篇 RFC','先读一篇你关心的 RFC（比如 KV 连接器或路由策略），写下它要解决的怪物、方案和副作用。修 bug 修出想法时，试着自己写一篇。','sv en',['f22','f23'],1],
+ ['q11','读 AIBrix 架构文档','对照 <a class="nobi" href="https://aibrix.readthedocs.io/latest/designs/architecture.html" target="_blank" rel="noopener">AIBrix 架构文档</a>，找出它的路由策略各对应地下城哪一层，以及 KV 事件同步怎样建立全局前缀索引。','sv',['f23','f22'],1],
+ ['q12','补 GPU 基本功','读 <a class="nobi" href="https://before-gpu-engineering.github.io/BEFORE-GPU-ENGINEERING/toc.html" target="_blank" rel="noopener">Before GPU Engineering</a> 的前几章（带宽、计算受限和访存受限、线程束、合并访存），再回 P3 和 F5 重打一遍。','hw',['p3','f5','f14'],1],
+ ['q13','读 Anthropic 的 Agent 团队报告，算自己的账','读 <a class="nobi" href="https://www.anthropic.com/institute/scaling-agents" target="_blank" rel="noopener">Evidence from scaling agents at Anthropic</a>，用 S2 的模拟器代入你们自己的 Agent 团队：同时在跑多少会话、共享前缀多长、推理池能撑多大团队。','sv',['s2','f26'],1],
+ ['q14','给你们的 Agent 平台设计一层模型路由','读 <a class="nobi" href="https://claude.com/resources/articles/auto-model-router" target="_blank" rel="noopener">Introducing a model router for Claude Enterprise</a>，把你们的请求按简单、日常、复杂分一下类，代入 S3 的模拟器；再写一页设计：路由信号用什么、拿不准时往哪边偏、会话中途换不换模型。','sv rt',['s3','f23'],1]
+];
+const QKEY='infer-dungeon-quests-v1';
+let qdone={};try{qdone=JSON.parse(localStorage.getItem(QKEY)||'{}')}catch(e){}
+function quests(){
+ const el=document.getElementById('quests');
+ el.innerHTML=QUESTS.filter(q=>!lens||q[3].split(' ').includes(lens)).map(q=>`<div class="qcard${qdone[q[0]]?' done':''}"><input type="checkbox" id="qc-${q[0]}" data-q="${q[0]}"${qdone[q[0]]?' checked':''}><div><h4><label for="qc-${q[0]}">${esc(q[1])}</label></h4><p>${q[2]}</p></div><div class="meta">${q[5]?'<span class="ltag nogpu nobi">不需要 GPU</span>':''}${q[3].split(' ').map(k=>`<span class="ltag nobi">${LAY[k]}</span>`).join('')}${q[4].map(chip).join('')}</div></div>`).join('')||'<p class="mute">这个视角下没有任务。</p>';
+ const n=QUESTS.filter(q=>qdone[q[0]]).length;
+ document.getElementById('qprog').textContent=`已完成 ${n} / ${QUESTS.length} 个任务`+(lens?`（当前只显示「${LAY[lens]}」视角）`:'');
+ el.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('change',()=>{qdone[b.dataset.q]=b.checked;try{localStorage.setItem(QKEY,JSON.stringify(qdone))}catch(e){}quests()}));
+ el.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();select(b.dataset.go);const n=map.querySelector(`[data-id="${b.dataset.go}"]`);n&&n.scrollIntoView({block:'center',behavior:'smooth'})}));
+ if(window.BI)BI.apply(el);
+}
+document.querySelectorAll('[data-lens]').forEach(b=>b.addEventListener('click',()=>{lens=b.dataset.lens;document.querySelectorAll('[data-lens]').forEach(x=>x.setAttribute('aria-pressed',x===b));applyLens();quests()}));
+quests();
+
+/* ---------- floor pages ---------- */
+const mapView=document.getElementById('mapView'),fv=document.getElementById('floorView');
+/* 先猜再玩：插在第 3 幕最前面，猜之前模拟器盖着 */
+function mkRng(seed){let s=(seed>>>0)||1;return ()=>{s=(s*16807)%2147483647;return s/2147483647}}
+function seedOf(){const m=(location.hash||'').match(/[?&]seed=(\d+)/);return m?+m[1]:Math.floor(Math.random()*1e6)+1}
+function guessCard(id,sec){
+ const gen=(window.GUESS||{})[id];if(!gen||!sec)return;
+ const wrap=sec.querySelector('.wrap')||sec;
+ const lockEls=[...wrap.children].filter(e=>!e.matches('.alabel,h2'));
+ const box=document.createElement('div');box.className='guess';
+ const h2=wrap.querySelector("h2");if(h2)h2.after(box);else wrap.prepend(box);
+ lockEls.forEach(e=>e.classList.add('locked'));
+ let seed=seedOf(),tries=0;
+ const unlock=()=>lockEls.forEach(e=>e.classList.remove('locked'));
+ const paint=()=>{
+  const g=gen(mkRng(seed+tries*7919));
+  const lg=g.log,mn=g.min,mx=g.max;
+  const toV=x=>lg?Math.exp(Math.log(mn)+(Math.log(mx)-Math.log(mn))*x/1000):mn+(mx-mn)*x/1000;
+  const toX=v=>lg?(Math.log(v)-Math.log(mn))/(Math.log(mx)-Math.log(mn))*1000:(v-mn)/(mx-mn)*1000;
+  const rd=v=>g.step?Math.round(v/g.step)*g.step:(v>=100?Math.round(v):v>=10?Math.round(v*10)/10:Math.round(v*100)/100);
+  const fmt=v=>(+v).toLocaleString(undefined,{maximumFractionDigits:2})+(g.u?(g.u==='%'?'%':' '+g.u):'');
+  const start=lg?Math.sqrt(mn*mx):(mn+mx)/2;
+  box.innerHTML=`<div class="gsteps"><span class="now">1 先猜</span><span>2 再玩</span><span>3 对照</span></div>
+   <p class="gq">${esc(g.q)}</p><p class="small mute">${esc(g.h)}</p>
+   <div class="grow"><input type="range" min="0" max="1000" value="${Math.round(toX(start))}" aria-label="你的猜测"><output class="gv">${fmt(rd(start))}</output></div>
+   <div class="gbtns"><button class="btn primary" type="button" data-g="go">就猜这个</button><button class="btn" type="button" data-g="skip">先不猜，直接玩</button></div>
+   <div class="gres" aria-live="polite"></div>`;
+  const inp=box.querySelector('input'),out=box.querySelector('output');let val=rd(start);
+  inp.addEventListener('input',()=>{val=rd(toV(+inp.value));out.textContent=fmt(val)});
+  box.querySelector('[data-g=skip]').addEventListener('click',()=>{unlock();box.querySelector('.gres').innerHTML='<p class="small mute">模拟器已经打开。想通关的话，回到这里猜一次。</p>'});
+  box.querySelector('[data-g=go]').addEventListener('click',()=>{
+   const err=g.abs?Math.abs(val-g.ans):Math.abs(val-g.ans)/g.ans,ok=g.tol===0?val===g.ans:err<=g.tol;
+   const pct=v=>Math.max(0,Math.min(100,toX(v)/10));
+   const f=byId[id],nx=(f.next||[]).map(n=>byId[n]);
+   box.querySelector('.gsteps').innerHTML='<span>1 先猜</span><span>2 再玩</span><span class="now">3 对照</span>';
+   box.querySelector('.gres').innerHTML=`<p>你猜 <b>${fmt(val)}</b>，实际约 <b>${fmt(rd(g.ans))}</b>。${ok?'在容差以内，这一层通关。':g.tol===0?'不对。':`差了 ${g.abs?fmt(Math.round(err*10)/10):Math.round(err*100)+'%'}，容差是 ${g.abs?fmt(g.tol):Math.round(g.tol*100)+'%'}。`}</p>
+    <div class="gmeter" aria-hidden="true"><i class="you" style="left:${pct(val)}%"></i><i class="real" style="left:${pct(g.ans)}%"></i></div>
+    <p class="small mute">深色竖线是实际值，浅色是你的猜测。下面的模拟器可以自己调参数看为什么。</p>
+    <p>${esc(g.ex)}</p>
+    ${f.side&&nx.length?`<p class="koko">Koko：「${esc(f.side)}，那怎么办？」这句就是掉进 ${nx.map(n=>`<button class="chip" type="button" data-go="${n.id}">${n.lab} ${esc(n.s)}</button>`).join(' ')} 的裂缝。</p>`:''}
+    ${ok?'':'<button class="btn" type="button" data-g="again">换一组数字再猜</button>'}`;
+   unlock();
+   if(ok)DG.clear(id);
+   const fs=document.getElementById('fstate');if(fs&&ok)fs.textContent='你已经通关这一层：第 3 幕猜中了。';
+   box.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>goFloor(b.dataset.go)));
+   const ag=box.querySelector('[data-g=again]');if(ag)ag.addEventListener('click',()=>{tries++;paint();box.scrollIntoView({block:'nearest'})});
+   if(window.BI)BI.apply(box);
+  });
+  if(window.BI)BI.apply(box);
+ };
+ paint();
+ if(isC(id)){unlock();const n=document.createElement('p');n.className='small mute';n.textContent='你已经通关这一层，可以再猜一组数字练手。';box.prepend(n)}
+}
+function goMap(id){
+ if(location.hash!=='#map')location.hash='#map';else route();
+ if(id)setTimeout(()=>{if(mapView.hidden)return;select(id);const n=map.querySelector(`[data-id="${id}"]`);n&&n.scrollIntoView({block:'center'})},60);
+}
+function goFloor(id){if(BUILT.includes(id))location.hash='#'+id;else goMap(id)}
+const HW={
+ gpu:{a100:{n:'A100 80GB',F:312e12,BW:2.0e12,M:80e9},h100:{n:'H100 SXM',F:989e12,BW:3.35e12,M:80e9},h200:{n:'H200',F:989e12,BW:4.8e12,M:141e9},b200:{n:'B200',F:2250e12,BW:8e12,M:180e9}},
+ model:{'8b':{n:'Llama-3-8B',P:8.0e9,L:32,kvh:8,hd:128},'70b':{n:'Llama-3-70B',P:70.6e9,L:80,kvh:8,hd:128}},
+ kv(m){return 2*m.L*m.kvh*m.hd*2},
+ step(m,g,tok,seqs,ctx){const c=2*m.P*tok/g.F,b=(2*m.P+seqs*ctx*HW.kv(m))/g.BW;return {t:Math.max(c,b),c,b}}
+};
+const DG=window.DG={floors:{},hw:HW,esc,say,F,byId,Z,isC,
+ clear(id){if(!isC(id))clear(id);else say('这一层已经通关过了')},
+ star(id){if(!st.stars[id]){st.stars[id]=1;save();say('挑战完成：拿到这一层的星星')}},
+ hasStar:id=>!!st.stars[id],
+ fmtT(s){return s>=1?s.toFixed(2)+' s':s>=1e-3?(s*1e3).toFixed(s<0.01?2:1)+' ms':(s*1e6).toFixed(0)+' µs'},
+ fmtB(b){return b>=1e9?(b/1e9).toFixed(b>=1e11?0:1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':(b/1e3).toFixed(1)+' KB'},
+ seg(el,opts,val,cb){
+  const paint=()=>{el.innerHTML=opts.map(o=>`<button type="button" data-v="${esc(o[0])}" aria-pressed="${o[0]===val}">${esc(o[1])}</button>`).join('');
+   el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{val=b.dataset.v;paint();cb(val)}))};
+  paint();return {set(v){val=v;paint()}};
+ },
+ quiz(el,qs,done){
+  let right=0;
+  el.innerHTML=qs.map((q,i)=>`<div class="q" data-i="${i}"><p>${i+1}. ${esc(q.q)}</p><div class="opts">${q.opts.map((o,j)=>`<button type="button" data-j="${j}">${esc(o)}</button>`).join('')}</div><div class="fb" aria-live="polite"></div></div>`).join('');
+  el.querySelectorAll('.q').forEach(box=>{
+   const q=qs[+box.dataset.i];let solved=false;
+   box.querySelectorAll('.opts button').forEach(b=>b.addEventListener('click',()=>{
+    if(solved)return;const j=+b.dataset.j;
+    if(j===q.a){solved=true;b.classList.add('right');box.querySelector('.fb').textContent='对。'+q.why;right++;if(right===qs.length)done()}
+    else{b.classList.add('wrong');box.querySelector('.fb').textContent='不对，再想想。'+(q.hint||'')}
+   }));
+  });
+ },
+ tbl(rows,head){return `<div style="overflow-x:auto;margin-top:16px"><table><thead><tr>${(head||['','vLLM','SGLang']).map((h,i)=>`<th${i===0?' style="width:22%"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`},
+ bars(items){return items.map(([l,v,mx,c,t])=>`<div class="meter" style="grid-template-columns:minmax(4.6em,auto) minmax(0,1fr) 5.6em"><span>${l}</span> <span class="tr"><i style="width:${Math.max(0,Math.min(100,v/mx*100)).toFixed(1)}%;background:${c}"></i></span> <span>${t}</span></div>`).join('')},
+ stats(items){return `<div class="stats">${items.map(([l,v])=>`<div class="stat"><small>${l}</small> <b>${v}</b></div>`).join('')}</div>`},
+ sliders(el,defs,cb){
+  const lg=(d,x)=>d.log?Math.exp(Math.log(d.min)+(Math.log(d.max)-Math.log(d.min))*x/1000):d.min+(d.max-d.min)*x/1000;
+  const inv=(d,v)=>d.log?(Math.log(v)-Math.log(d.min))/(Math.log(d.max)-Math.log(d.min))*1000:(v-d.min)/(d.max-d.min)*1000;
+  const rd=(d,v)=>{const st=d.step||1;return Math.round(v/st)*st};
+  const vals={};
+  el.innerHTML=defs.map((d,i)=>`<div class="ctrl"><label for="sl-${d.k}-${i}">${d.l} <output></output></label><input type="range" id="sl-${d.k}-${i}" min="0" max="1000" data-k="${d.k}"></div>`).join('');
+  const show=(d,inp)=>{inp.parentNode.querySelector('output').textContent=(d.f?d.f(vals[d.k]):(+vals[d.k]).toLocaleString())+(d.u||'')};
+  defs.forEach((d,i)=>{const inp=el.querySelector(`#sl-${d.k}-${i}`);vals[d.k]=d.v;inp.value=Math.round(inv(d,d.v));show(d,inp);
+   inp.addEventListener('input',()=>{vals[d.k]=rd(d,lg(d,+inp.value));show(d,inp);cb(vals)})});
+  return {vals,set(k,v){const i=defs.findIndex(d=>d.k===k);const d=defs[i];vals[k]=v;const inp=el.querySelector(`#sl-${k}-${i}`);inp.value=Math.round(inv(d,v));show(d,inp)}};
+ },
+ stepper(el,steps,render){
+  let i=0,tm=null;
+  el.innerHTML=`<div class="stage"></div><div class="stxt" style="margin-top:10px;min-height:3.2em"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" type="button" data-a="p">上一步</button><button class="btn primary" type="button" data-a="n">下一步</button><button class="btn" type="button" data-a="r">自动播放</button><span class="small mute" style="align-self:center" data-a="c"></span></div>`;
+  const paint=()=>{el.querySelector('.stage').innerHTML=render(i,steps[i]);el.querySelector('.stxt').innerHTML=`<b>${steps[i].t}</b><br>${steps[i].d||''}`;el.querySelector('[data-a=c]').textContent=`${i+1} / ${steps.length}`};
+  const go=k=>{i=(k+steps.length)%steps.length;paint()};
+  el.querySelector('[data-a=p]').addEventListener('click',()=>{clearInterval(tm);tm=null;go(i-1)});
+  el.querySelector('[data-a=n]').addEventListener('click',()=>{clearInterval(tm);tm=null;go(i+1)});
+  el.querySelector('[data-a=r]').addEventListener('click',e=>{if(tm){clearInterval(tm);tm=null;e.target.textContent='自动播放';return}e.target.textContent='暂停';tm=setInterval(()=>go(i+1),2200)});
+  paint();return {go};
+ },
+ chart(el,o){
+  /* o:{xs,series:[{n,c,ys,dash}],xlog,ylog,xl,yl,yf,xf,mark,band:[x0,x1],h} */
+  const W=640,H=o.h||260,pl=56,pr=16,pt=16,pb=44;
+  const xs=o.xs,tx=v=>o.xlog?Math.log10(v):v;
+  const x0=tx(xs[0]),x1=tx(xs.at(-1));
+  let ys=o.series.flatMap(s=>s.ys).filter(v=>isFinite(v));
+  let y0=o.ymin!=null?o.ymin:(o.ylog?Math.min(...ys):0),y1=o.ymax!=null?o.ymax:Math.max(...ys)*1.08;
+  const ty=v=>o.ylog?Math.log10(v):v;
+  const X=v=>pl+(tx(v)-x0)/(x1-x0||1)*(W-pl-pr),Y=v=>pt+(1-(ty(Math.max(v,o.ylog?y0:-1e99))-ty(y0))/(ty(y1)-ty(y0)||1))*(H-pt-pb);
+  const xf=o.xf||(v=>v.toLocaleString()),yf=o.yf||(v=>(+v.toPrecision(3)).toLocaleString());
+  const xt=o.xticks||(o.xlog?xs.filter((v,i)=>i%Math.ceil(xs.length/6)===0):[xs[0],xs[Math.floor(xs.length/2)],xs.at(-1)]);
+  const ytv=o.ylog?[y0,Math.sqrt(y0*y1),y1/1.08]:[y0,(y0+y1)/2,y1/1.08];
+  let s=`<svg class="diag" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.al||'折线图'}">`;
+  if(o.band)s+=`<rect x="${X(o.band[0])}" y="${pt}" width="${Math.max(0,X(o.band[1])-X(o.band[0]))}" height="${H-pt-pb}" fill="var(--c1)" opacity=".12"/>`;
+  s+=xt.map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${pt}" y2="${H-pb}" stroke="var(--line)"/><text x="${X(v)}" y="${H-pb+17}" font-size="12" text-anchor="middle" fill="var(--muted)">${xf(v)}</text>`).join('');
+  s+=ytv.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${pl-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--muted)">${yf(v)}</text>`).join('');
+  (o.hl||[]).forEach(h=>{s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(h.y)}" y2="${Y(h.y)}" stroke="${h.c||'var(--c3)'}" stroke-dasharray="6 4"/><text x="${W-pr-4}" y="${Y(h.y)-6}" font-size="12" text-anchor="end" fill="${h.c||'var(--c3)'}">${h.t}</text>`});
+  o.series.forEach(se=>{const d=xs.map((x,i)=>isFinite(se.ys[i])?`${X(x).toFixed(1)},${Y(se.ys[i]).toFixed(1)}`:null).filter(Boolean).join(' L');s+=`<path d="M${d}" fill="none" stroke="${se.c}" stroke-width="3" ${se.dash?'stroke-dasharray="7 5"':''}/>`});
+  if(o.mark!=null){const mx=X(o.mark);s+=`<line x1="${mx}" x2="${mx}" y1="${pt}" y2="${H-pb}" stroke="var(--ink)" stroke-width="1.5"/>`;
+   o.series.forEach(se=>{const i=xs.reduce((b,x,j)=>Math.abs(tx(x)-tx(o.mark))<Math.abs(tx(xs[b])-tx(o.mark))?j:b,0);if(isFinite(se.ys[i]))s+=`<circle cx="${mx}" cy="${Y(se.ys[i])}" r="6" fill="${se.c}" stroke="var(--surface)" stroke-width="2"/>`})}
+  s+=`<text x="${pl}" y="${H-6}" font-size="12" fill="var(--muted)">${o.xl||''}</text><text x="${pl}" y="${pt-4}" font-size="12" fill="var(--muted)">${o.yl||''}</text>`;
+  s+=`<g>${o.series.map((se,i)=>`<rect x="${W-pr-150}" y="${pt+4+i*18}" width="12" height="4" fill="${se.c}"/><text x="${W-pr-132}" y="${pt+10+i*18}" font-size="12" fill="var(--ink)">${se.n}</text>`).join('')}</g></svg>`;
+  el.innerHTML=s;
+ },
+ goal(el,id,text){el.innerHTML=`<div class="goal${DG.hasStar(id)?' done':''}"><span style="font-size:28px">★</span><div><b>挑战</b>：${text}</div></div>`;return {hit(){el.firstChild.classList.add('done');DG.star(id)}}},
+ page(root,def){
+  const A=[['enc','遭遇',' 问题'],['why','侦查',' 为什么'],['fix','武器',' 怎么解决'],['city','双城记',' vLLM vs SGLang'],['trial','试炼',' 通关']];
+  root.innerHTML=A.map(([k,a,sub],i)=>{const d=def[k]||{};
+   const lab=k==='trial'&&d.lab?`<h3 style="margin-top:28px">动手实验</h3>${d.lab.p?`<p class="mute">${d.lab.p}</p>`:''}<div class="g2">${d.lab.v?`<div><p class="small mute">vLLM</p><div class="cmd"><pre>${esc(d.lab.v)}</pre></div></div>`:''}${d.lab.s?`<div><p class="small mute">SGLang</p><div class="cmd"><pre>${esc(d.lab.s)}</pre></div></div>`:''}</div>${d.lab.note?`<p class="note">${d.lab.note}</p>`:''}`:'';
+   return `<section class="asec band" data-act="${a}" data-sub="${sub}" data-k="${k}"><div class="wrap"><p class="alabel">第 ${i+1} 幕 · ${a}</p><h2>${d.title||''}</h2>${d.lead?`<p class="lead">${d.lead}</p>`:''}<div class="abody">${d.html||''}</div>${d.rows?DG.tbl(d.rows,d.head):''}${d.note?`<p class="note">${d.note}</p>`:''}${k==='trial'?`<div class="quiz"></div><div class="clearBox"></div>${lab}`:''}</div></section>`}).join('');
+  A.forEach(([k])=>{const d=def[k];const sec=root.querySelector(`[data-k=${k}]`);if(d&&d.init)d.init(sec,DG)});
+  const t=def.trial;if(t&&t.quiz){const cb=root.querySelector('.clearBox');const f=byId[def.id];
+   DG.quiz(root.querySelector('.quiz'),t.quiz,()=>{cb.innerHTML=`<div class="ok">这几道题是练习，答完了。${isC(def.id)?'':'通关要在第 3 幕先猜一次，猜得够准就算。'}</div>`});}
+ },
+ copy(root){root.querySelectorAll('.cmd').forEach(c=>{const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='复制';
+  b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(c.querySelector('pre').textContent);say('已复制')}catch(e){say('浏览器不让复制，请手动选中')}});c.appendChild(b)})}
+};
+function openFloor(id){
+ const f=byId[id],z=Z[f.z];
+ mapView.hidden=true;fv.hidden=false;window.scrollTo(0,0);
+ picker.value=id;
+ document.title=`${f.lab} ${f.s} · 推理进阶实验 · AI Inference`;
+ const from=f.deps.map(d=>`<button class="chip" data-go="${d}">问题来自 ${byId[d].lab} ${esc(byId[d].s)}</button>`).join('');
+ fv.innerHTML=`<header class="fhead band" style="background:var(--tint);border-top:8px solid ${z.bg}"><div class="wrap">
+  <div class="crumb"><button class="btn" id="back">← 进阶地图</button><span class="nobi">${esc(z.n)} · ${esc(z.lv)} · ${f.sq?'支线 ':''}${f.lab}</span>${from}</div>
+  <h1>${f.lab} ${esc(f.t)}</h1><p class="nobi" style="margin:4px 0 0;color:var(--muted)">${esc(f.e)}</p>
+  <p class="monster"><span class="tag">拖慢请求的怪</span> ${esc(f.q)}</p>
+  <p class="small mute" id="fstate">${isC(id)?'你已经通关这一层：第 3 幕猜中了。':'通关方式：在第 3 幕先猜一个数，猜得够准就通关。'}${isL(id)?' 这一层已标为学完。':''}</p>
+ </div></header>
+ <nav class="actnav" id="actnav" aria-label="这一层的五幕"></nav>
+ <div id="fbody"><div class="band"><div class="wrap mute">正在打开楼层……</div></div></div>
+ <section class="band"><div class="wrap" id="flearn"></div></section>
+ <section class="band" style="background:var(--tint)"><div class="wrap next" id="fnext"></div></section>`;
+ fv.querySelector('#back').addEventListener('click',()=>goMap(id));
+ fv.querySelectorAll('.fhead [data-go]').forEach(b=>b.addEventListener('click',()=>goFloor(b.dataset.go)));
+ const body=fv.querySelector('#fbody');
+ const run=()=>{
+  if(!body.isConnected)return;
+  try{body.innerHTML='';DG.floors[id](body,DG)}catch(e){body.innerHTML=`<div class="band"><div class="wrap warn">这一层加载出错：${esc(e.message)}</div></div>`}
+  const nav=fv.querySelector('#actnav');
+  nav.innerHTML=[...body.querySelectorAll('.asec')].map((s,i)=>`<button type="button" data-i="${i}"><span class="act-long"><b>${esc(s.dataset.act)}</b>${esc(s.dataset.sub||'')}</span><span class="act-short">${['问题','原因','方案','对比','实战'][i]}</span></button>`).join('');
+  nav.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>body.querySelectorAll('.asec')[+b.dataset.i].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})));
+  DG.copy(body);
+  const nx=f.next.map(n=>`<button class="chip" data-go="${n}">${byId[n].lab} ${esc(byId[n].s)}${BUILT.includes(n)?'':'（建造中）'}</button>`).join('');
+  const secs=body.querySelectorAll('.asec');guessCard(id,body.querySelector('.asec[data-k=fix]')||secs[2]);
+  const fl=fv.querySelector('#flearn');const paintL=()=>{fl.innerHTML=learnHTML(id,false);const L=fl.querySelector('.learn');if(L)L.classList.add('big');bindLearn(fl,id,paintL);if(window.BI)BI.apply(fl)};paintL();
+  fv.querySelector('#fnext').innerHTML=`<p class="alabel">装备「${esc(f.gear)}」</p>
+   ${f.side?`<h2>副作用：${esc(f.side)}</h2><p class="mute">这道裂缝就是下一层要打的怪。</p><div class="chips">${nx}</div>`:''}
+   <div class="chips nobi"><button class="btn" id="back2">进阶地图</button><a class="btn" href="../index.html#map">回双猫主线</a></div>`;
+  fv.querySelectorAll('#fnext [data-go]').forEach(b=>b.addEventListener('click',()=>goFloor(b.dataset.go)));
+  fv.querySelector('#back2').addEventListener('click',()=>goMap(id));
+  if(window.BI)BI.apply(fv);
+ };
+ if(DG.floors[id])run();
+ else{const sc=document.createElement('script');sc.src='floors/'+id+'.js';sc.onload=run;sc.onerror=()=>{body.innerHTML='<div class="band"><div class="wrap warn">这一层的文件没加载出来，刷新一下再试。</div></div>'};document.body.appendChild(sc)}
+}
+function route(){
+ const id=(location.hash||'').slice(1).split('?')[0];
+ if(BUILT.includes(id)){openFloor(id);return}
+ fv.hidden=true;fv.innerHTML='';mapView.hidden=false;document.title='推理进阶实验 · AI Inference';
+}
+window.addEventListener('hashchange',route);
+draw();hud();route();
+if(window.BI){BI.apply(mapView);BI.watch(document.body)}
+if(mapView.hidden===false&&matchMedia('(min-width:961px)').matches)select((F.find(isOpen)||F[0]).id);
+}
+</script>
+</body>
+</html>

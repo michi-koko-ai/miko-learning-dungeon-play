@@ -1,0 +1,110 @@
+/* Entry points for the two courses and the optional travel album. */
+.camp-start .how-to{cursor:pointer;border:0;font:inherit;font-weight:bold;line-height:2.8;padding:0;text-decoration:underline;text-underline-offset:6px;color:#fff6dc;background:none;text-shadow:inherit;white-space:nowrap}
+.camp-start a:not(.btn){white-space:nowrap}
+.camp-start .btn{min-width:max-content}
+.camp-start{flex-wrap:wrap;row-gap:9px}
+.crossroads{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 0;border-bottom:1px solid #deceb2;line-height:1.35}
+.crossroads a{display:flex;justify-content:center;align-items:center;gap:13px;color:#245746;font-size:17px;font-weight:700;min-height:53px;text-decoration:none}
+.crossroads a+a{border-left:1px solid #decfb7}
+.crossroads a:hover{background:#f4e9d4}
+.crossroads svg{height:32px;width:32px;color:#b75828}
+.crossroads a:nth-child(2) svg{color:#b14651}
+.crossroads a:nth-child(3) svg{color:#2f7665}
+.crossroads small{display:block;color:#776044;font-weight:500;font-size:13px;font-variant-numeric:tabular-nums;margin-top:2px}
+.map-tools{padding:2px 0 10px}
+.map-tools .ix-nav{margin-bottom:6px}
+body:has(.sheet){overflow:hidden}
+.intro-steps{align-items:center;justify-content:center}
+.intro-steps>div{border-radius:24px;height:auto;max-height:94dvh;animation:fade .16s}
+.first-steps h2{margin:14px auto 4px;font:700 24px/1.45 var(--serif);color:var(--deep)}
+.first-steps ol{padding:0;margin:0 0 15px;list-style:none}
+.first-steps li{display:flex;gap:15px;align-items:center;line-height:1.65;padding:10px 0;border-bottom:1px dashed #d8c7a9}
+.first-steps li b{display:block;color:var(--pine)}
+.first-steps .face.illustration{--s:68px;flex-shrink:0}
+.first-steps .keeper{width:68px}
+.first-steps small{display:block;line-height:1.6;color:#6c5640}
+.intro-steps .ft{margin-top:8px}
+.story-scene{display:block;width:100%;height:auto;aspect-ratio:1254 / 403;object-fit:cover;border-radius:17px;background:#e1c99d}
+.depart.ix-main{width:min(922px,92%);padding-top:10px}
+.mission-head,.mission-story,.mission-track,.mission-reward{display:flex;justify-content:space-between;align-items:center;gap:25px}
+.mission-head{margin:8px auto 18px}
+.mission-head h1{margin:3px 0 0;line-height:1.25;font-size:clamp(28px,4vw,39px);color:#193f35}
+.mission-head small,.mission-track small{color:#795338;font-size:15px;font-weight:600}
+.mission-reward{gap:9px;font-size:14px;color:#775337;line-height:1.5;flex:none}
+.mission-reward .g{width:52px;height:52px}
+.mission-reward b{display:block;color:#284b3c;font-size:17px}
+.mission-story{padding:21px 1px 23px;gap:40px}
+.mission-story h2{margin:0 0 4px;font-size:clamp(21px,2.5vw,27px);font-family:var(--font)}
+.mission-story p{margin:0;line-height:1.7}
+.mission-story .btn{flex:none;gap:15px;min-height:54px;padding:10px 27px;box-shadow:0 3px #8b3f1f;font-size:18px}
+.mission-story .btn span{font-weight:400;font-size:20px}
+.mission-track{background:var(--cream);padding:18px 21px;border-radius:16px;border:1px solid var(--tan)}
+.mission-track>div:first-child{width:42%}
+.mission-track b{display:block;color:var(--spruce);font:700 19px/1.4 Georgia,serif;margin-top:4px}
+.mission-track .trail-track{width:55%;margin:0}
+.mission-track .trail-track small{font-weight:400;font-size:14px;margin-top:6px}
+.mission>details{margin:10px 0}
+.mission>details>summary{padding:10px 4px}
+.depart .ix-ref{margin:6px auto}
+@media(max-width:760px){
+ .crossroads{padding:8px 0}.crossroads a{font-size:15px;gap:7px}.crossroads svg{width:23px;height:23px}.crossroads small{font-size:12px}
+ .intro-steps{align-items:flex-end}.intro-steps>div{border-radius:24px 24px 0 0;max-height:93dvh}
+ .first-steps li{font-size:15px;gap:11px}.first-steps .face.illustration{--s:54px}.first-steps .keeper{width:54px}
+ .intro-steps .ft{gap:8px}.intro-steps .ft .btn{padding:8px;font-size:15px}
+ .first-steps h2{font-size:21px}
+ .mission-head{margin:6px auto 13px;gap:10px}
+ .mission-head small,.mission-track small{font-size:13px}
+ .mission-reward{font-size:13px;gap:5px}.mission-reward b{font-size:15px}.mission-reward .g{width:42px;height:42px}
+ .mission-story,.mission-track{display:block}.mission-story{padding:17px 0 20px}.mission-story .btn{width:100%;margin-top:14px;min-height:48px;padding:8px 18px;font-size:17px}
+ .mission-track{padding:13px 15px}.mission-track b{font-size:16px;margin-top:0}
+ .mission-track .trail-track,.mission-track>div:first-child{width:auto}
+ .mission-track .trail-track{margin:9px auto 0}
+ .mission-track .trail-track small{font-size:13px}
+ .mission>details{margin:6px 0}
+ .mission>details>summary{padding:8px 2px}
+}
+@media(max-width:370px){
+ .camp-start{column-gap:13px;font-size:15px}
+ .camp-start .btn{font-size:16px;padding-inline:10px}
+ .crossroads a{font-size:14px;gap:4px}.crossroads svg{width:18px;height:18px}
+ .mission-reward b{font-size:14px}.mission-reward .g{width:35px;height:35px}
+ .mission-head h1{font-size:25px}.mission-head small{font-size:12px}
+}
+@media(max-height:660px) and (max-width:760px){
+ .intro-steps>div{max-height:97dvh;padding:10px 16px 16px}
+ .intro-steps .hd{margin-bottom:5px}
+ .first-steps h2{font-size:18px;margin:6px auto 0}
+ .first-steps ol{margin-bottom:6px}
+ .first-steps li{padding:6px 0;line-height:1.48;font-size:14px}
+ .first-steps .face.illustration{--s:45px}.first-steps .keeper{width:45px}
+ .first-steps small{font-size:13px}
+ .intro-steps .ft{margin-top:0;padding-top:6px;padding-bottom:4px}
+}
+@media(max-height:545px){.first-steps .story-scene{display:none}}
+/* A costume follows both cats. The equipment explanation stays beside the unlock. */
+.pin-controls{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 15px;background:#f5ecd8;border-radius:15px;line-height:1.55;font-size:15px;color:#314f3d}
+.pin-controls small{font-size:14px;display:block;color:#6b5240}
+.pin-controls button.btn{flex:none;min-height:42px;font-size:15px;padding:7px 16px;border-width:1px}
+.wardPanel .pin-controls{margin:10px 0}
+@media(min-width:850px){.wardPanel .pin-controls{grid-column:1/-1;grid-row:6;margin-bottom:0}}
+.bag-style a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:bold}
+.unlock{margin:10px 0 16px;border:1px solid #efd4a0;background:#fff2d7;border-radius:20px;overflow:hidden}
+.skill-found{display:flex;align-items:center;gap:12px;line-height:1.55;margin:13px 16px 0}
+.skill-found b{color:var(--pine);font-size:18px}
+.skill-found .en{font-size:14px}
+.skill-found p,.unlock .skill-hint{font-size:15px;line-height:1.6}
+.skill-found .g{flex:none;height:46px;width:46px}
+.unlock .skill-hint{margin:4px 15px 12px}
+.unlock .duo-fit{display:flex;gap:0;align-items:center;justify-content:center;background:radial-gradient(ellipse,#fffef0,#fff2d700 70%)}
+.unlock .duo-fit button{background:none;border:0;display:grid;justify-items:center;font-size:14px;color:var(--pine);padding:0 0 5px;min-width:0;font-weight:700}
+.unlock .duo-fit button:focus-visible{outline-offset:-3px}
+.unlock .duo-fit span{margin-top:-10px}
+.unlock .duo-fit .cat{--s:min(40vw,164px);pointer-events:none;margin-top:-8px}
+.unlock .duo-fit .cat:not(.paper-cat){background:none}
+.unlock .pin-controls{background:transparent;border-top:1px dashed #dbbd8a;border-radius:0;margin:0 14px;padding:10px 0}
+@media(max-width:540px){
+ .pin-controls{font-size:14px;gap:9px;padding:10px}
+ .pin-controls small{font-size:13px}
+ .pin-controls button.btn{font-size:14px;padding:6px 11px}
+ .skill-found{margin:12px 14px 0;gap:9px}.skill-found .g{width:40px;height:40px}
+}

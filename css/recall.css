@@ -1,0 +1,55 @@
+.recall-invite,.recall-head,.recall-top,.recall-heading,.recall-preview,.recall-actions,.recall-explain>div{display:flex;align-items:center;gap:14px}
+.recall-invite,.recall-shelf,.recall-card{border:1px solid #d6c5a0;border-radius:18px;background:var(--card);color:var(--ink);padding:20px}
+.recall-invite{background:#eaf0dc;margin:12px 0 20px;padding:14px 20px;color:#1d574a;text-decoration:none;line-height:1.6}
+.recall-invite small{display:block;color:#4a5947;font-size:15px}
+.recall-invite strong,.recall-actions .btn{margin-left:auto}
+.recall-invite strong{flex:none;font-size:16px}
+.recall-room{width:min(684px,92%);margin:15px auto 80px;font-size:17px;line-height:1.65}
+.recall-top{justify-content:space-between;font-size:15px;color:#614639}
+.recall-room a:not(.btn),.recall-room summary{color:#18574b;cursor:pointer}
+.recall-heading{padding:18px 0}
+.recall-heading h1{font:700 clamp(23px,4vw,33px)/1.35 var(--serif)}
+.recall-shelf{display:grid;gap:20px}
+.recall-shelf details{font-size:15px;color:#5e4939}
+.recall-shelf details p{margin-top:8px}
+.recall-count{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:#eee8d2;border-radius:14px;padding:12px 0;font-size:14px;color:#564b39}
+.recall-count span+span{border-left:1px dashed #c9b999}
+.recall-count b{display:block;font-size:25px;color:#285a49;line-height:1.3}
+.recall-card{padding:0;margin:18px 0}
+.recall-card .story-scene{border-radius:17px 17px 0 0}
+.recall-question{padding:20px}
+.recall-question small{color:#685541;font-size:15px}
+.recall-question h2{font-size:clamp(19px,3.3vw,24px);line-height:1.5;margin:6px 0 18px}
+.recall-preview{color:#365f51;margin-bottom:16px}
+.recall-preview .face,.recall-explain .face{--s:47px}
+.recall-question [data-show]{width:100%}
+.recall-picks{display:grid;gap:8px;scroll-margin-top:80px}
+.recall-picks button{padding:10px 14px;display:flex;align-items:baseline;gap:10px;background:#fffdf7;border:1px solid #dac9a7;border-radius:12px;text-align:left;font-size:16px;line-height:1.55;min-height:46px}
+.recall-picks button span{color:#695038;font-weight:bold}
+.recall-picks button:hover:not(:disabled){border-color:#21564b;background:#f8f9ed}
+.recall-picks button.is-yes{background:#e4efde;border-color:#408260;color:#19523c}
+.recall-picks button.is-miss{background:#fde3d5;border-color:#bb5a32;color:#983e2c}
+.recall-picks button:disabled{cursor:default;opacity:1}
+.recall-feedback{scroll-margin:84px 0 12px}
+.recall-explain{background:#e7f0e0;border-radius:12px;margin-top:14px;padding:14px;color:#214b3c}
+.recall-explain.oops{background:#f4e6cc;color:#734222}
+.recall-explain p{margin:8px 0}
+.recall-explain b{line-height:1.5}
+.recall-old{font-size:15px;border-top:1px dashed #96b6a3;padding-top:9px}
+.recall-actions{justify-content:space-between;margin-top:16px}
+.recall-guide{scroll-margin:78px 0 15px}
+.recall-guide summary{font-size:16px;cursor:pointer;min-height:44px;padding:10px 0;font-weight:700}
+.recall-guide .ix-stone{min-width:0}
+.recall-guide .ix-stone .ix-room{padding:12px}
+.recall-guide .ix-stone .ix-example{padding:9px}
+.recall-actions .btn{width:100%}
+.recall-summary{color:#1d574a;font-weight:700}
+@media(max-width:480px){
+ .recall-invite{gap:10px;padding:12px}
+ .recall-invite .face.illustration{--s:43px}
+ .recall-invite small,.recall-invite strong{font-size:14px}
+ .recall-room{font-size:16px}
+ .recall-question,.recall-shelf{padding:15px}
+ .recall-actions .btn{padding:10px 16px}
+ .recall-explain .face,.recall-preview .face{--s:39px}
+}

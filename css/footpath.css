@@ -1,0 +1,65 @@
+/* The low-motion route. All landmarks are ordinary keyboard-accessible controls. */
+.use-strip{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:3px;background:none;border:0;border-radius:inherit;color:#365744;font-weight:700;font-size:14px;text-shadow:0 0 3px #fffaeb,0 0 6px #fffaeb}
+.use-strip:hover,.use-strip:focus-visible{box-shadow:inset 0 0 0 2px #a44925}
+.play.quick #gl,.play.quick .spring,.play.quick .mini{display:none}
+.play.quick{display:flex;flex-direction:column;isolation:isolate;overflow-y:auto;overscroll-behavior:contain}
+.play.quick #hud{position:static;order:-1;margin:calc(10px + env(safe-area-inset-top)) auto 0 8px;max-width:calc(100% - 16px);flex:none}
+.play.quick #dock{position:static;margin:10px 0 calc(12px + env(safe-area-inset-bottom));flex:none}
+.play.quick #strip{flex:1;min-height:226px;display:flex}
+.pocket-field{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+.pocket-bg,.pocket-field::before{position:absolute;inset:0;width:100%;height:100%}
+.pocket-bg{object-fit:cover;z-index:-2}
+.pocket-field::before{content:"";background:linear-gradient(#45260d45,#f6a83d05 60%,#3d221458);z-index:-1}
+.pocket-trail{position:relative;flex:1;max-height:765px;width:min(100%,1100px);container-type:size}
+.pocket-stops{position:absolute;inset:44px 0 calc(70px + min(27vw,11vh,93px))}
+.pocket-trail svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible;filter:drop-shadow(0 3px 4px #4e2e2277)}
+.pocket-trail button{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:translate(-50%,-39%);padding:0;border:0;color:#513319;background:none;z-index:1}
+.pocket-trail button b{width:clamp(43px,7.8vw,68px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#fff9e5,#ffdfa1);box-shadow:0 4px 0 #b97645,0 5px 9px #27140061;border:3px solid #fff7e3;font-size:clamp(20px,4.4vw,32px)}
+.pocket-trail button span{display:block;background:#fff8e5;margin-top:5px;padding:2px 13px;border-radius:50px;font-size:clamp(15px,2.1vw,18px);font-weight:700;white-space:nowrap;line-height:1.6;box-shadow:0 3px 9px #27140036}
+.pocket-trail button[aria-current=step] b,.pocket-trail button:is(:hover,:focus-visible) b{background:#ae472a;color:#fffdf8;box-shadow:0 0 0 5px #ffc967,0 6px 20px #75351999}
+.pocket-trail button[aria-current=step] span{background:#ffe48b}
+.pocket-trail button.visited b{background:#226454;color:#fff;box-shadow:0 4px 0 #153b32}
+.pocket-choices{display:flex;flex:none;z-index:2;align-items:center;gap:8px;font-size:15px;line-height:1.4;font-weight:600}
+.pocket-choices button,.pocket-choices span{background:#fffaeeed;box-shadow:0 3px 9px #27140050;border:1px solid #f3e1bf;padding:8px 16px;color:#52371f;border-radius:99px;min-height:40px}
+.pocket-choices button:is(:hover,:focus-visible){background:#ffdc7f}
+.pocket-choices span{background:#273e35cc;border-color:#ffffff63;color:#fff}
+.paper-cat{display:inline-block;aspect-ratio:1;flex:none;pointer-events:none;background-image:url(../img/michi-travel.webp);background-size:500% 300%;background-repeat:no-repeat;filter:drop-shadow(0 4px 5px #4c2c1a38)}
+.paper-cat.koko{background-image:url(../img/koko-travel.webp)}
+.paper-duo{display:flex;align-items:center;justify-content:center;gap:0;pointer-events:none}
+.paper-duo .paper-cat{width:55%;margin-inline:-2.5%}
+.pocket-trail .paper-duo{position:absolute;left:50%;bottom:9px;transform:translate(-50%,17%);width:min(74vw,30vh,260px)}
+.pocket-trail .paper-duo::before{content:"";position:absolute;inset:76% 0 14%;background:radial-gradient(ellipse 22% 48% at 28% 50%,#34140361,transparent),radial-gradient(ellipse 22% 48% at 70% 50%,#34140361,transparent)}
+/* Each painted 400px tile has its paws on the same 88% baseline.
+   Keep the route, both pairs of paws and the optional stops separate. */
+@supports (width:1cqh){
+ .pocket-stops,.pocket-trail .paper-duo{--pair:clamp(88px,min(95cqw,85cqh - 44px),535px)}
+ .pocket-stops{inset:clamp(38px,7.2cqh,58px) 0 calc(max(58px,10cqh) + .36 * var(--pair) + 12px)}
+ .pocket-trail .paper-duo{width:var(--pair)}
+ @container (max-height:355px) and (min-width:475px){
+  .pocket-stops{inset:47px 30% 69px 0}
+  .pocket-trail .paper-duo{left:85%;bottom:50%;transform:translate(-50%,44%);width:min(32cqw,155cqh)}
+ }
+}
+.paper-closet .veranda{aspect-ratio:1.64;display:grid;align-items:end}
+.paper-closet .veranda .paper-duo{position:absolute;inset:0;width:100%}
+.paper-closet .wardPanel .reel{justify-content:center;font-size:15px;color:#685241}
+.paper-closet .wardPanel .detail{font-weight:500;line-height:1.5;text-align:center}
+.paper-closet .wardPanel .detail b{font-size:20px}
+.paper-closet .wardPanel [hidden]{display:none}
+@media(min-width:850px){.paper-closet .wardPanel .nya-bank{grid-column:2;grid-row:2/4}.paper-closet .wardPanel .patHint{grid-column:1}}
+@media(max-height:540px){
+ .play.quick #dock{margin:4px 0 calc(4px + env(safe-area-inset-bottom))}
+ .play.quick #hud{margin-top:calc(5px + env(safe-area-inset-top))}
+ .play.quick #strip{min-height:142px}
+ .pocket-choices{gap:5px}
+ .pocket-choices button,.pocket-choices span{padding:4px 10px;min-height:34px;font-size:14px}
+ .pocket-trail button b{width:34px;font-size:18px}.pocket-trail button span{font-size:14px}
+ .pocket-stops{top:33px}
+ @container (max-height:355px) and (min-width:475px){.pocket-stops{bottom:52px}}
+}
+@media(max-width:360px){
+ .pocket-choices button,.pocket-choices span{padding-inline:10px}
+ .pocket-choices{gap:5px}.pocket-trail button span{padding-inline:9px}
+ .pocket-choices button,.pocket-choices span{font-size:14px}
+}
+.arena .paper-cat.koko{background-image:url(../img/koko-watch.webp)}

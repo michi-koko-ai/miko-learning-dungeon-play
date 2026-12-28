@@ -1,0 +1,97 @@
+/* 雪团的旅行册 */
+.letter-art{display:block;aspect-ratio:1.5;background-size:201% 201%;background-repeat:no-repeat;background-color:#f2d6a8;border-radius:4px}
+.letter-art.page-1{background-image:url(../img/letters-1.webp)}
+.letter-art.page-2{background-image:url(../img/letters-2.webp)}
+.letter-art.page-3{background-image:url(../img/letters-3.webp)}
+.letter-art.page-4{background-image:url(../img/letters-4.webp)}
+.mail-invite,.travel-title{display:flex;align-items:center;gap:clamp(16px,2.2vw,32px);background:#fff9ed;padding:clamp(14px,2.1vw,24px);border:1px solid #e6d1aa;border-radius:23px;margin:22px 0;box-shadow:0 4px 12px #60390f08;color:#483422;text-decoration:none}
+.mail-invite{line-height:1.54;flex-wrap:wrap}
+.mail-invite .letter-art,.travel-title .letter-art{border-radius:10px;width:clamp(140px,21%,246px);transform:rotate(-3deg);box-shadow:0 2px 0 4px #fffefa,1px 3px 12px #51270436}
+.mail-invite>span:not(.letter-art){flex:1;min-width:145px}
+.mail-invite small,.mail-invite strong,.travel-title .en{font-weight:700;color:#94462b}
+.mail-invite small,.travel-title .en{letter-spacing:.07em}
+.mail-invite b{display:block;font-size:clamp(20px,2vw,24px);color:var(--pine)}
+.mail-invite strong{margin-left:auto}
+.mail-invite:hover,.letter-item:is(:hover,:focus-visible){border-color:#ad6130;box-shadow:0 5px 12px #60390f1a}
+.travel-title{gap:30px;margin:0;background:#ffe8cc55}
+.travel-title h1{margin:8px 0 10px;font-size:clamp(27px,3.7vw,42px)}
+.travel-title a{display:inline-block;margin-top:8px;font-size:16px;font-weight:600}
+.travel-title p{max-width:44em}
+.travel-title .letter-art{width:clamp(190px,32%,327px);flex:none}
+.letters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,274px),1fr));gap:18px;margin-top:26px}
+.letter-item{background:#fff9ec;border:1px solid #e2cfb4;border-radius:17px;padding:12px;color:#473624;box-shadow:0 3px 0 #b0722720;text-decoration:none;display:flex;flex-direction:column;line-height:1.55;text-align:left;min-width:0}
+.letter-item .print{width:100%;padding:0;box-shadow:none;margin:0;background:none}
+.letter-item .letter-art{border-radius:9px}
+.letter-item .print+span{display:flex;flex-direction:column;flex:1;padding:14px 7px 5px}
+.letter-item small{color:#905032;letter-spacing:.09em;font-weight:600}
+.letter-item b{color:var(--pine);font-size:20px;margin:4px 0}
+.letter-item em{font-size:15px;color:#a03c22;font-weight:700;font-style:normal;align-self:flex-start;margin-top:auto;padding-top:14px}
+.letter-item.later .letter-art{filter:saturate(.46) brightness(1.06);opacity:.73}
+.letter-item.later em{color:#715f46}
+.print{display:block;position:relative;isolation:isolate;padding:9px;border-radius:6px;background:#fffff9;margin:10px 0 16px;box-shadow:0 0 0 1px #ebd5ae,0 5px 12px #522f1226}
+.travel-mark{display:flex;align-items:center;justify-content:center;flex-direction:column;position:absolute;right:13px;bottom:13px;width:67px;height:67px;border:3px double #ad2f27;outline:2px solid #fff6e3;transform:rotate(14deg);color:#ab3126;background:#fff6e7ed;border-radius:50%;box-shadow:1px 2px 4px #6e3a183b}
+.travel-mark i{line-height:1.2;font-size:10px;font-weight:700;font-style:normal}
+.travel-mark b{font-size:21px;font-weight:900;line-height:1.2;margin:0}
+.postcard .print{cursor:pointer}
+.postcard .ft{margin-top:14px}
+.postcard .ft button.btn{font-size:16px;white-space:nowrap;padding-inline:13px}
+.postcard .hd{padding-bottom:10px;border-bottom:1px dashed #ceac84}
+.postcard .hd>span{font-size:15px;letter-spacing:.06em;font-weight:700;color:#984423}
+.postcard article h2{font-size:clamp(21px,2.1vw,25px);color:#3a3328;line-height:1.45;text-wrap:pretty;margin:9px 0;outline:none}
+.post-tag{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 9px;line-height:1.4;color:#835136;font-size:15px}
+.post-tag span{font-family:"Hiragino Mincho ProN","Noto Serif JP","Songti SC",serif;letter-spacing:.04em}
+.letter-front p,.letter-back p{font-size:17px;line-height:1.75}
+.letter-back .print{width:43%;float:right;margin:0 3px 7px 15px;padding:5px;transform:rotate(3deg)}
+.letter-back .travel-mark{right:4px;bottom:4px;transform:scale(.78) rotate(11deg);transform-origin:bottom right}
+.letter-back aside{clear:both;font-size:16px;line-height:1.71;padding:12px 14px;margin:14px 0;background:#f2edd6;border-radius:13px;color:#4b4428}
+.letter-back aside b{color:var(--pine)}
+.letter-sources{border-top:1px dashed #ceac84;display:flex;flex-wrap:wrap;gap:4px 16px;padding:9px 0 5px;font-size:15px}
+.letter-sources a{color:#8e411d;line-height:1.72;font-weight:600;padding-block:4px}
+.letter-back small{display:block;color:var(--pine);font-weight:700}
+@media(max-width:650px){
+ .mail-invite{gap:10px;padding:14px;font-size:15px;display:grid;grid-template-columns:34% 1fr}
+ .mail-invite .letter-art{width:100%;grid-column:1;grid-row:1}
+ .mail-invite strong{display:block;grid-column:1;grid-row:2;justify-self:center;margin:0}
+ .mail-invite>span:not(.letter-art){grid-column:2;grid-row:1/3;min-width:0}
+ .travel-title{display:block}
+ .travel-title .letter-art{float:right;width:34%;margin:3px 3px 8px 14px}
+ .travel-title .en{font-size:13px;letter-spacing:0}
+ .travel-title h1{font-size:24px}
+ .travel-title p{font-size:16px}
+ .letters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .letter-item{padding:7px;border-radius:12px;font-size:14px}
+ .letter-item .print+span{padding:8px 4px 5px}
+ .letter-item b{font-size:17px}
+ .letter-item small{font-size:12px;letter-spacing:0}
+ .letter-item .travel-mark,.letter-back .travel-mark{transform:scale(.62) rotate(11deg);transform-origin:bottom right;right:5px;bottom:5px}
+ .postcard .letter-back .print{width:42%}
+ .letter-back p,.letter-front p{font-size:16px}
+ .postcard>div{max-height:94dvh}
+ .postcard .hd{margin-bottom:10px}
+ .postcard .ft{margin-top:6px}
+ .print{padding:6px}
+ .postcard .ft button.btn{font-size:15px}
+ .pocket-choices{gap:4px}
+ .pocket-choices button,.pocket-choices span{padding-inline:10px}
+}
+@media(max-width:370px){.pocket-choices button,.pocket-choices span{padding-inline:7px;font-size:14px}.postcard .hd>span{letter-spacing:0}}
+
+/* Optional collectible revealed only from the back of a stamped letter. */
+.travel-print{margin:12px 0 2px;clear:both;border-top:1px dashed #ceac84}
+.travel-print summary{cursor:pointer;min-height:46px;line-height:1.5;display:flex;align-items:center;gap:9px;color:var(--pine);font-weight:700;list-style:none}
+.travel-print summary::-webkit-details-marker{display:none}
+.travel-print summary:before{content:"＋";font-size:20px;font-weight:600}
+.travel-print[open]>summary:before,.travel-answer[open]>summary:before{content:"−"}
+.travel-print[open]{padding-top:4px}
+.travel-photo{text-align:center;position:relative;max-width:min(350px,42svh);margin:5px auto 12px}
+.travel-photo img{width:100%;aspect-ratio:1080/1055;object-fit:cover;object-position:top;box-shadow:0 3px 12px #63310921;border-radius:6px}
+.travel-photo:has([role=status]){min-height:min(85vw,330px);display:grid;place-items:center;background:#fbefd5}
+.travel-photo.no-photo{font-size:15px}
+.travel-print .save-photo{display:flex;width:fit-content;align-items:center;justify-content:center;min-height:44px;background:var(--pine);color:#fff8e7;font-size:15px;padding:6px 20px;border-radius:32px;font-weight:700;text-decoration:none;margin:8px auto}
+.travel-print .save-photo:hover{background:#083b36}
+.travel-prompt{padding:12px 16px;background:#ffefd3;border-radius:15px}
+.travel-prompt b{font-size:15px;color:#80422c}
+.travel-prompt p{margin-top:5px;font-weight:600}
+.travel-print .travel-answer{border:0;margin:4px 0 0;padding:0}
+.travel-answer p{padding:2px 9px 6px}
+@media(max-width:360px){.travel-print summary{font-size:16px}}

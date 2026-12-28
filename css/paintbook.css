@@ -1,0 +1,43 @@
+/* The costume book uses the drawing for each floor, independent of current gear. */
+.wardTop .folio-open{background:#fffaf0;border:1px solid #cbb698;border-radius:99px;color:#315248;font-size:16px;font-weight:650;padding:6px 19px;min-height:44px;margin-left:auto}
+.wardTop .folio-open:hover,.painting-turn button:hover{background:#f5e5c7}
+.sheet.folio{align-items:center;justify-content:center;background:#172f30a8;backdrop-filter:blur(5px)}
+.sheet.folio>div{width:min(670px,96vw);height:auto;max-height:96dvh;border-radius:24px;padding:16px 24px 8px;animation:fade .16s}
+.folio .hd{font-family:var(--serif);font-weight:bold;color:#234b40;font-size:20px;margin-bottom:10px}
+.folio .ft{margin-top:4px;gap:12px}
+.folio .ft .btn{font-size:16px;padding-inline:10px}
+.painting{isolation:isolate;position:relative;overflow:hidden;border-radius:18px;display:grid;align-items:end;aspect-ratio:2/1;background:url(../img/veranda.webp) center 65%/cover}
+.painting .paper-duo{position:absolute;inset:0;align-items:end;max-width:100%;margin-bottom:-1%}
+.painting .paper-duo::before{content:"";z-index:-1;position:absolute;inset:75% 0 2%;background:radial-gradient(ellipse 20% 33% at 29% 72%,#57321b55,transparent),radial-gradient(ellipse 20% 33% at 72% 72%,#57321b55,transparent)}
+.painting-turn{margin:12px 0 8px;display:flex;align-items:center;justify-content:space-between;text-align:center;line-height:1.4}
+.painting-turn h2{color:#204b42;font:700 clamp(21px,4vw,26px)/1.5 var(--serif)}
+.painting-turn small{color:#885132;font-size:14px}
+.painting-turn button{width:46px;height:46px;background:#fff5e0;border:1px solid #e3cba4;border-radius:50%;color:#25493e;font:30px/1 Georgia}
+.outfit-names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.outfit-names button{border:0;padding:8px 6px;border-radius:14px;background:#f9e6d9;color:#653c2e;line-height:1.5;font-size:15px}
+.outfit-names button+button{background:#e2eee4;color:#224f44}
+.outfit-names b{display:block;font-size:17px}
+.outfit-names svg{width:16px;height:16px;vertical-align:middle}
+.art-gear{display:flex;align-items:center;gap:13px;margin:14px 4px 0;line-height:1.55;font-size:15px}
+.art-gear .g{--s:58px;flex:none}
+.art-gear b{color:#88421e}
+.art-gear p{margin-top:3px}
+@media(max-width:520px){
+ .mikoWard .wardTop{gap:8px;flex-wrap:wrap}
+ .mikoWard .wardTop h1{font-size:clamp(20px,5.8vw,28px)}
+ .mikoWard .wardTop .btn,.wardTop .folio-open{font-size:14px;padding:6px 10px;min-height:44px}
+ .sheet.folio>div{padding:12px 13px 4px}
+ .folio .hd{font-size:17px}
+ .folio .ft{gap:8px}
+ .art-gear{font-size:14px;gap:8px;margin:12px 0 0}
+ .art-gear .g{--s:43px}
+ .painting{aspect-ratio:1.65}
+ .painting .paper-duo{margin-bottom:2%}
+ .outfit-names button{font-size:13px}
+ .outfit-names b{font-size:16px}
+}
+@media(max-width:360px){.mikoWard .wardTop .btn,.wardTop .folio-open{padding-inline:7px;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){
+ .outfit-names button:active{transform:translateY(2px)}
+ .painting .paper-duo{animation:fade .18s}
+}
