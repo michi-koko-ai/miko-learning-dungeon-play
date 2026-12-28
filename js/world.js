@@ -371,14 +371,19 @@ function showGuide(){
  prints.count=reduce?trailSize:Math.min(trailSize,1+Math.floor(age*14));
  prints.material.opacity=reduce?.96:.96*Math.min(1,(5.6-age)/.7)
 }
+function paintField(){
+ // The context can already be invalid during the frame immediately
+ // preceding webglcontextlost. Do not start new shader work in that gap.
+ if(!R.getContext?.()?.isContextLost())R.render(scene,cam)
+}
 function tick(ts){
  if(!active)return;
  raf=requestAnimationFrame(tick);
  // Keep the field still behind a reading panel. Resume without a time jump.
- if(cb.busy()){last=ts;return}
+ if(cb.busy()||R.getContext?.()?.isContextLost()){last=ts;return}
  const dt=Math.min(.1,Math.max(0,(ts-last)/1000));last=ts;
  if(dt>0)step(dt);
- if(active)R.render(scene,cam)
+ if(active)paintField()
 }
 const signedAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const approach=(from,to,by)=>from+cl(to-from,-by,by);
@@ -869,7 +874,10 @@ function place(dt){
 function size(){
  const b=canvas.parentElement.getBoundingClientRect();
  if(!b.width||!b.height)return;
- R.setSize(b.width,b.height,false);cam.aspect=b.width/b.height;
+ const ratio=R.getPixelRatio();
+ const resized=canvas.width!==Math.floor(b.width*ratio)||canvas.height!==Math.floor(b.height*ratio);
+ if(resized)R.setSize(b.width,b.height,false);
+ cam.aspect=b.width/b.height;
  // Keep a full tail and a nose on screen without moving into the distance fog.
  const k=1+.62*portraitWeight(cam.aspect);
  // In landscape, leave a gap above the ears for the HUD.
@@ -883,7 +891,10 @@ function size(){
  // A short phone can put the bell over the first stone's paw marker.
  entryShift=cam.aspect<.72?cl((bottom+16-viewH*.5+viewW*.34)/40,0,1)*.79:0;
  turnSign?.scale.setScalar(2*cl(viewW*.1,34,42)/(viewH*cam.projectionMatrix.elements[5]));
- if(pl)place(0)
+ if(pl)place(0);
+ // Resizing discards the previous framebuffer even when the clock is frozen
+ // behind an open stone. Paint once without advancing either actor.
+ if(resized&&active&&pl&&cb.busy())paintField()
 }
 function pick(ev){const b=canvas.getBoundingClientRect(),mx=ev.clientX-b.left,my=ev.clientY-b.top;let best=null,bd=1e9;
  if(turnSign?.visible){
@@ -981,7 +992,13 @@ const World=window.World={
   }
   size();place(0);reveal.c='';reveal();return true
  },
- start(){if(active||!R)return;active=true;size();step(0);last=performance.now();raf=requestAnimationFrame(tick)},
+ start(){
+  if(active||!R)return;
+  active=true;size();step(0);
+  // A restored study sheet can pause the first animation frame indefinitely.
+  // Paint the scene behind it before handing control to the reader.
+  paintField();last=performance.now();raf=requestAnimationFrame(tick)
+ },
  stop(){generation++;active=false;trailSize=0;cancelAnimationFrame(raf);keys={};cancelRoute()},
  cancelRoute,
  movingTo(){return routeId},
@@ -1000,7 +1017,7 @@ const World=window.World={
   // Arrive in the same inward-facing stance as a checkpoint. Keeping
   // the last corridor's heading can swing a plume across the other face.
   settlePair(Math.sign(back[0]-pl.x)||1);
-  step(0);place(0);R.render(scene,cam);
+  step(0);place(0);paintField();
   finishArrival();return true
  },
  goTo(id,f){const o=objs.find(q=>q.id===id);if(!o)return;const cells=approachCells(o);if(cells)routeTo(cells,id,f)},
@@ -1023,6 +1040,6 @@ const World=window.World={
   for(let z=0;z<19;z++)for(let x=0;x<19;x++){const X=x+P,Z=z+z0;if(!seen.has(X+','+Z)||!lay.g[Z]||!lay.g[Z][X])continue;g.fillStyle='#ead6b0';g.fillRect(x*s,z*s,s+.5,s+.5)}
   objs.forEach(o=>{if(!seen.has(o.x+','+o.z)||(o.t==='fish'&&o.done)||(o.t==='foe'&&o.gone))return;const x=(o.x-P+.5)*s,z=(o.z-z0+.5)*s;g.fillStyle=o.t==='stairs'?(o.open?'#c98a2c':'#b9a283'):o.done?'#7e9b76':o.t==='foe'?'#b8452c':o.t==='post'?'#a23553':'#d9834f';g.beginPath();g.arc(x,z,s*.55,0,7);g.fill()});
   g.fillStyle='#4a382d';g.beginPath();g.arc((pl.x/C-P+.5)*s,(pl.z/C-z0+.5)*s,s*.62,0,7);g.fill();g.strokeStyle='#fffdf7';g.lineWidth=s*.28;g.stroke()},
- _t:{get attire(){return cats.map(c=>c.rig.fi)},get objs(){return objs},get pl(){return pl},step,render(){R.render(scene,cam)},layout,bfsAll(fi){lay=layout(fi);objs=[];return lay.objs.map(o=>[o.id,!!bfs(lay.spawn.x,lay.spawn.z,(x,z)=>Math.abs(x-o.x)+Math.abs(z-o.z)<=1)])}}
+ _t:{get attire(){return cats.map(c=>c.rig.fi)},get objs(){return objs},get pl(){return pl},step,render(){paintField()},layout,bfsAll(fi){lay=layout(fi);objs=[];return lay.objs.map(o=>[o.id,!!bfs(lay.spawn.x,lay.spawn.z,(x,z)=>Math.abs(x-o.x)+Math.abs(z-o.z)<=1)])}}
 };
 }

@@ -304,8 +304,23 @@ function collectFish(o){
  Sfx.play('shine',.43,1.23);rooms.call('soft',1);rooms.act('eat');
  toast('捡到一条小鱼。'+gain(reward))
 }
+// The device may evict a context long after WebGL passed the welcome check.
+// Keep the current sheet/battle alive and never save this as a user preference.
+let fieldLost=false,pendingStone=null;
+$('#gl').addEventListener('webglcontextlost',event=>{
+ event.preventDefault();fieldLost=true;
+ if(!cur||rooms!==World||playEl.hidden)return;
+ readyToWalk=false;rooms.stop();
+ playView(cur,pendingStone,true);
+ if(!wbusy)toast('3D 暂时中断，先跟着插画路线走。')
+});
+$('#gl').addEventListener('webglcontextrestored',()=>{
+ fieldLost=false;
+ if(cur&&rooms===pocket&&!wbusy&&!Footpath.quick)toast('3D 已恢复，可以切回漫游了。')
+});
 function changePath(quick){
  if(!cur||wbusy)return;
+ if(!quick&&fieldLost){toast('3D 画面还在恢复，先跟着爪印走吧。');return}
  const f=cur;
  readyToWalk=false;rooms.stop();returnFloor=f.id;Footpath.prefer(quick);playView(f)
 }
@@ -384,9 +399,11 @@ function act(o){if(wbusy||!cur)return;const f=cur;if(o.t!=="foe")rooms.act(o.t==
  }
  if(o.t==='foe'){wbusy=true;rooms.stop();battle(f,won=>{if(cur!==f)return;if(won){rooms.mark('foe');nearO=null}wbusy=false;rooms.start();hud();dock()})}
  if(o.t==='stairs')location.hash=f.i<14?'#play-'+F[f.i+1].id:'#map'}
-async function playView(f,resumeStone=null){cur=f;nearO=null;seenIds=new Set;wbusy=false;
+async function playView(f,resumeStone=null,keepOverlay=false){
+ cur=f;nearO=null;pendingStone=resumeStone;
+ if(!keepOverlay){seenIds=new Set;wbusy=false}
  readyToWalk=false;$('#dock').removeAttribute('data-key');$('#dock').innerHTML='<div class="preparing">正在点起路灯…</div>';
- rooms=Footpath.quick||!Footpath.canDraw()?pocket:World;
+ rooms=fieldLost||Footpath.quick||!Footpath.canDraw()?pocket:World;
  if(!rooms.ok&&!rooms.init($('#gl'),{routeChanged:dock,busy:()=>wbusy,near:o=>{nearO=o;dock()},act,map:()=>World.minimap($('#mini')),fish:collectFish})){Footpath.unavailable();rooms=pocket}
  playEl.classList.toggle('quick',rooms===pocket);
  $('#strip').hidden=rooms!==pocket;
@@ -400,14 +417,14 @@ async function playView(f,resumeStone=null){cur=f;nearO=null;seenIds=new Set;wbu
   console.warn('场景未能载入，改用插画路线图',err);Footpath.unavailable();current.stop();return playView(f,resumeStone)
  }
  if(!ok||cur!==f||rooms!==current)return;
- readyToWalk=true;current.start();dock();current.call('hello');
+ pendingStone=null;readyToWalk=true;current.start();dock();if(!keepOverlay)current.call('hello');
  if(resumeStone!==null&&objective(f)==='s'+resumeStone){
   const stone=current._t.objs.find(o=>o.id==='s'+resumeStone);
   if(stone){act(stone);return}
  }
- if(current!==pocket&&!has('f1.s0')&&f.i===0)toast('点地面走，点爪印让双猫带路')
+ if(!keepOverlay&&current!==pocket&&!has('f1.s0')&&f.i===0)toast('点地面走，点爪印让双猫带路')
 }
-function leave(){if(playEl.hidden)return;readyToWalk=false;returnFloor=cur?.id;rooms.stop();if(rooms===pocket)$('#strip').replaceChildren();playEl.hidden=true;document.body.style.overflow='';cur=null;nearO=null}
+function leave(){pendingStone=null;if(playEl.hidden)return;readyToWalk=false;returnFloor=cur?.id;rooms.stop();if(rooms===pocket)$('#strip').replaceChildren();playEl.hidden=true;document.body.style.overflow='';cur=null;nearO=null}
 
 /* ---------- 战斗 ---------- */
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};

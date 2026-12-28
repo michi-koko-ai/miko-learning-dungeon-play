@@ -1989,12 +1989,30 @@ class Cat{
  dispose(){this.root.removeFromParent();this.root.traverse(m=>{m.geometry?.dispose();if(m.material!==shader&&m.material!==strandShader)m.material?.dispose()})}
 }
 
-let gl,scene,camera,size=0,renderWidth=0;const live=new Map;
+let gl,scene,camera,size=0,renderWidth=0,portraitsLost=false;const live=new Map;
+function paintedPortrait(m){
+ const {el}=m;
+ // The visible canvas is 2D. Discard the previous blit before exposing
+ // the matching illustration below it, including a guardian mid-gesture.
+ el.getContext('2d')?.clearRect(0,0,el.width,el.height);
+ if(el.dataset.cat)window.Footpath?.still(el);
+ else el.parentElement?.classList.remove('modeled');
+ m.done=true
+}
 function renderer(){
+ if(portraitsLost||gl?.getContext?.()?.isContextLost())return null;
  if(gl!==undefined)return gl;
  if(window.Footpath&&!Footpath.canDraw())return gl=null;
  try{gl=new T.WebGLRenderer({alpha:true,antialias:true});gl.outputColorSpace=T.LinearSRGBColorSpace;scene=new T.Scene();
  camera=new T.OrthographicCamera(-1.85,1.85,1.85,-1.85,.1,30);camera.position.set(0,3.18,9);camera.lookAt(0,1.24,0);
+ gl.domElement?.addEventListener?.('webglcontextlost',event=>{
+  event.preventDefault();portraitsLost=true;
+  for(const m of live.values())paintedPortrait(m)
+ });
+ gl.domElement?.addEventListener?.('webglcontextrestored',()=>{
+  portraitsLost=false;
+  for(const m of live.values())m.done=false
+ });
  }catch(e){gl=null}return gl
 }
 // The two cats and their opponent share one GPU context. Retain the
@@ -2082,8 +2100,8 @@ function install(){
   requestAnimationFrame(loop);let dt=min(.085,(ts-last)*.001);if(dt<.015)return;last=ts;
   for(let [el,m] of live)if(m.on&&(!reduced||!m.done||m.c?.a||m.c?.pending)){
    if(!renderer()){
-    if(!m.done&&el.dataset.cat)window.Footpath?.still(el);
-    m.done=true;continue
+    if(!m.done)paintedPortrait(m);
+    continue
    }
    if(el.dataset.guardian!=null){paintGuard(m,dt);continue}
    if(!m.c)m.c=el.cat=new Cat(el.dataset.cat,+el.dataset.wear||0,{sit:el.dataset.sit!=='no',sitAfter:+el.dataset.sit});
@@ -2289,8 +2307,27 @@ window.catStudio=function studio(root,initial=0,go=null){
  }
  pause.onclick=()=>{paused=!paused;if(paused)window.Sfx?.stop();controls()};
  window.FLOORS.forEach((f,i)=>floor.add(new Option((i+1)+' · '+f.n,i)));
+ let stillPair;
+ function showStill(){
+  stillPair?.remove();
+  view.insertAdjacentHTML('afterend',Footpath.pair(Number(floor.value)));
+  stillPair=view.nextElementSibling;
+  view.style.visibility='hidden';
+  root.classList.add('ward-recovering')
+ }
+ view.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  if(root.isConnected)showStill()
+ });
+ view.addEventListener('webglcontextrestored',()=>{
+  if(!root.isConnected)return;
+  stillPair?.remove();stillPair=null;
+  root.classList.remove('ward-recovering');view.style.removeProperty('visibility');
+  dirty=true;size()
+ });
  function dress(){
   const i=Number(floor.value),s=Cats.WEAR[i];
+  if(stillPair)showStill();
   root.dataset.floor=String(i+1);
   window.Sfx?.stop();
   cats.forEach(c=>c.dispose());cats=['michi','koko'].map((n,j)=>{
@@ -2330,6 +2367,7 @@ window.catStudio=function studio(root,initial=0,go=null){
   drag=null
  };
  function render(dt){
+  if(stillPair||r.getContext().isContextLost())return;
   const duo=who==='both';clock+=dt;
   const reduced=med.matches;
   const approach=(x,to,rate)=>Math.abs(x-to)<.00015?to:x+(to-x)*(1-Math.exp(-dt*rate));

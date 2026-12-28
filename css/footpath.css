@@ -44,7 +44,8 @@
  }
 }
 .paper-closet .veranda{aspect-ratio:1.64;display:grid;align-items:end}
-.paper-closet .veranda .paper-duo{position:absolute;inset:0;width:100%}
+.paper-closet .veranda .paper-duo,.ward-recovering .veranda .paper-duo{position:absolute;inset:0;width:100%}
+.ward-recovering .veranda .paper-duo::after{content:'3D 恢复中 · 可继续换装';position:absolute;bottom:5px;background:#fff8e8ee;color:#593419;padding:3px 10px;font-size:14px;border-radius:9px}
 .paper-closet .wardPanel .reel{justify-content:center;font-size:15px;color:#685241}
 .paper-closet .wardPanel .detail{font-weight:500;line-height:1.5;text-align:center}
 .paper-closet .wardPanel .detail b{font-size:20px}
