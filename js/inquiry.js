@@ -104,12 +104,14 @@ window.Inquiry=(()=>{
   ['choice',[1,2],['甲等 130 ms','甲等 40 ms'],'等 130 毫秒时两边平手'],
   ['choice',[1,2],['增加排队','放慢续写'],'首枚和续写要分别验收']
  ];
- function compare(i){
+ function compare(i,previous=[]){
   const [key,values,labels,summary]=comparisons[i];
   const seen=new Set(),ordered=i===0||i===4||i===13;
   const next=()=>values.find(v=>!seen.has(v));
+  for(const value of previous)if(values.includes(value)&&(!ordered||value===next()))seen.add(value);
   return {
    key,summary,get next(){return next()},get label(){return labels[values.indexOf(next())]},
+   get observed(){return [...seen]},
    get remaining(){return values.length-seen.size},
    observe(state){
     const v=state[key];

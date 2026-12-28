@@ -145,7 +145,7 @@ window.TravelPrint=(()=>{
   const [term,en,q,answer]=prompts[i];
   const card=document.createElement('details');
   card.className='travel-print';
-  card.innerHTML=`<summary>双猫留影　·　旅途小题</summary>
+  card.innerHTML=`<summary>和双猫留影，带走旅途小题</summary>
     <div class="travel-photo"><small role="status">双猫正在摆姿势…</small></div>
     <div class="travel-prompt"><b></b><p></p></div>
     <details class="travel-answer"><summary>想好了，看解法</summary><p></p></details>`;
@@ -190,7 +190,7 @@ window.TravelPrint=(()=>{
     area.textContent='这台设备暂时不能出图，还可以做小题。'
    }
   };
-  article.append(card)
+  article.querySelector('aside').before(card)
  }
  return {install,prompts}
 })();

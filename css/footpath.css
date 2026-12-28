@@ -19,9 +19,12 @@
 .pocket-trail button[aria-current=step] b,.pocket-trail button:is(:hover,:focus-visible) b{background:#ae472a;color:#fffdf8;box-shadow:0 0 0 5px #ffc967,0 6px 20px #75351999}
 .pocket-trail button[aria-current=step] span{background:#ffe48b}
 .pocket-trail button.visited b{background:#226454;color:#fff;box-shadow:0 4px 0 #153b32}
-.pocket-choices{display:flex;flex:none;z-index:2;align-items:center;gap:8px;font-size:15px;line-height:1.4;font-weight:600}
+.pocket-choices{display:flex;flex:none;flex-wrap:wrap;justify-content:center;z-index:2;align-items:center;gap:6px;font-size:15px;line-height:1.4;font-weight:600}
 .pocket-choices button,.pocket-choices span{background:#fffaeeed;box-shadow:0 3px 9px #27140050;border:1px solid #f3e1bf;padding:8px 16px;color:#52371f;border-radius:99px;min-height:40px}
 .pocket-choices button:is(:hover,:focus-visible){background:#ffdc7f}
+.pocket-choices .read-letter,.pocket-choices button:disabled{background:#e5f2e3;color:#244e3a}
+.pocket-choices button:disabled{cursor:default}
+.paper-speed{margin:4px 8px 0;padding:3px 8px;border-radius:6px;background:#fff8e9ef;color:#4b3c2f;font-size:13px;line-height:1.4;text-align:center}
 .pocket-choices span{background:#273e35cc;border-color:#ffffff63;color:#fff}
 .paper-cat{display:inline-block;aspect-ratio:1;flex:none;pointer-events:none;background-image:url(../img/michi-travel.webp);background-size:500% 300%;background-repeat:no-repeat;filter:drop-shadow(0 4px 5px #4c2c1a38)}
 .paper-cat.koko{background-image:url(../img/koko-travel.webp)}
@@ -58,7 +61,7 @@
  @container (max-height:355px) and (min-width:475px){.pocket-stops{bottom:52px}}
 }
 @media(max-width:360px){
- .pocket-choices button,.pocket-choices span{padding-inline:10px}
+ .pocket-choices button,.pocket-choices span{padding-inline:7px}
  .pocket-choices{gap:5px}.pocket-trail button span{padding-inline:9px}
  .pocket-choices button,.pocket-choices span{font-size:14px}
 }

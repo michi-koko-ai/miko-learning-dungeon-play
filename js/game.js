@@ -7,7 +7,7 @@ const F=window.FLOORS,CH=window.CHAPTERS,NUM=['一','二','三','四','五','六
 F.forEach((f,i)=>f.i=i);
 
 /* ---------- 存档 ---------- */
-const KEY='infer-dungeon-v1',blank=()=>({epoch:0,mail:0,done:{},energy:4,lead:'michi',outfit:-1,keep:{},keepSig:{},battles:{},notes:{},stamps:{},night:{},recall:{},at:0});
+const KEY='infer-dungeon-v1',blank=()=>({epoch:0,mail:0,done:{},energy:4,lead:'michi',outfit:-1,keep:{},keepSig:{},battles:{},notes:{},stamps:{},night:{},recall:{},fieldwork:{},at:0});
 const clean=o=>{const b=blank();if(!o||typeof o!=='object')return b;for(const k in b)if(typeof o[k]===typeof b[k]&&o[k]!==null&&!Array.isArray(o[k]))b[k]=o[k];if(b.lead!=='koko')b.lead='michi';return b};
 let st=blank(),temporary=false;
 try{st=clean(JSON.parse(Passport.read(KEY)))}catch(e){temporary=true}
@@ -44,8 +44,9 @@ function celebrate(f){
  const style=Cats.WEAR[f.i];
  return `<section class="unlock">
   <div class="skill-found">${gearPic(f.i)}<div><b>${esc(f.gear.n)} <span class="en">${esc(f.gear.e)}</span></b><p>${esc(f.gear.d)}</p></div></div>
+  <p class="skill-hint"><b>能力已启用</b>　${esc(Inquiry.use[f.i])}${f.i===3?' 加速适用于 3D 步行。插画地图点一下就能到达。':''}</p>
   <div class="duo-fit">${['michi','koko'].map(n=>`<button data-cuddle="${n}" aria-label="和 ${n==='michi'?'Michi':'Koko'} 打招呼，${esc(style[n])}">${cat(n,'',f.i,'data-sit="no" data-fit="yes"')}<span>${n==='michi'?'Michi':'Koko'}</span></button>`).join('')}</div>
-  <p class="skill-hint">${esc(Inquiry.use[f.i])}</p>${fitting(f.i,true)}
+  ${fitting(f.i,true)}
  </section>`
 }
 document.addEventListener('click',e=>{
@@ -99,7 +100,7 @@ document.addEventListener('input',e=>{const n=e.target.closest('[data-note]');if
 
 /* 机关：先猜，再揭晓，然后自己拨 */
 function bellLesson(){
- return `<div class="warmup">读完点单纸后，Koko 开始回信。第一遍就写出「好」。听听这三枚输出要响几声？
+ return `<div class="warmup"><b>先听一个 3 枚词元的小例子。</b>第一遍读完点单纸，写出「好」，随后两遍分别写「吃」和「！」。每响一次，模型就完成一遍。下面请把输出换成 200 枚来估算。
  <div class="bellLesson"><button type="button" class="listen">${gearPic(0,'tokenBell')}<span>听铃声</span></button>
  <div class="tiles" aria-label="三个示例词元"><span>好</span><span>吃</span><span>！</span></div></div></div>`
 }
@@ -148,7 +149,7 @@ function trial(el,f,after){const t=f.trial,lg=t.log,a=Math.log(t.min||1),b=Math.
   const first=!has(f.id+'.trial'),e=earn(f.id+'.trial',4);
   Sfx.cancel();
   Sfx.play('shine',.39);Sfx.meow(st.lead,'find',{delay:.19,priority:true});
-  if(first)toast('已装备'+f.gear.n+' · '+gain(e));
+  if(first)toast('机关能力已启用 · '+f.gear.n+' · '+gain(e));
   $('.out',el).innerHTML=`<div class="answer">${face('michi','happy')}<b>${exact?'正好！':('估值接近。计算结果为 ')}${Inquiry.label(t.ans)} ${esc(t.unit)}</b><p>${esc(t.why)}</p></div>${first?celebrate(f):''}<div class="engineer"><b>${esc(EP[f.i].tool)}</b><p>${esc(EP[f.i].trade)}</p>${has(f.id+'.insight')?'守护已激活 · 本层每场可挡一次攻击':`<button class="more-micro trail-jump">现场实验，给${esc(f.gear.n)}加守护 →</button>`}</div><h3>自己拨一拨</h3><div class="lab"></div>`;
   lab($('.lab',el),t.lab);const retryLab=$('.more-micro',el);
   if(retryLab)retryLab.onclick=()=>{retryLab.insertAdjacentHTML('afterend',micro(f));const root=retryLab.nextElementSibling;retryLab.remove();mountMicro(root,f);root.scrollIntoView({block:'nearest'})};
@@ -204,8 +205,8 @@ function nextMessage(f){
  const k=objective(f);
  if(k==='s0')return has(f.id+'.predict')?'记得刚才的猜想吗？回到第一块石碑，改动图里的条件，看结果会不会跟着变。':trailTips[f.i];
  if(k==='s1')return '已经有了猜想。到实验台改一个条件，解释刚才看到的变化，就能拿到本层守护。';
- if(k==='trial')return 'Koko 在机关旁等你。用刚才的发现估个数，就能帮双猫戴上'+f.gear.n+'。';
- if(k==='s2')return f.i===14?'两种订单，两份时限。和月兔一起挑一条既送得及，又花得少的路线。':'装备已经穿好。到第三块石碑比一比两次研究，试着解一道没见过的问题。';
+ if(k==='trial')return 'Koko 在机关旁等你。用刚才的发现估个数，就能启用'+f.gear.n+'。';
+ if(k==='s2')return f.i===14?'两种订单，两份时限。和月兔一起挑一条既送得及，又花得少的路线。':'机关能力已启用。到第三块石碑比一比两次研究，试着解一道没见过的问题。';
  if(k==='foe')return (st.battles[f.id]?'上次的回合还在。':'线索都齐了。')+'去找'+f.fn+'，答题点亮第'+NUM[f.i]+'盏灯。';
  return trailTips[f.i]
 }
@@ -256,7 +257,7 @@ function mapView(){
  <div id="regionBody" aria-live="polite"></div>
  <div class="map-tools">${Study.navs(n)}</div>
  <section class="basecamp"><fieldset class="lead"><legend>谁来带路？</legend>${[['michi','Michi','开战时能量 +1'],['koko','Koko','多一颗心']].map(x=>`<button data-lead="${x[0]}" aria-pressed="${st.lead===x[0]}">${face(x[0])}<span>${x[1]}<small>${x[2]}</small></span></button>`).join('')}</fieldset>
- <div class="extras">${historyLink}<a href="#wardrobe-${f.id}">${sig('wardrobe')} 试穿装备</a><a class="web-only" href="starfall/index.html">星火绘本 · 独立星印</a><a class="web-only" href="academy/index.html">进阶实验 · 独立 32 课</a></div></section>
+ <div class="extras">${historyLink}<a href="#wardrobe-${f.id}">${sig('wardrobe')} 试穿旅装</a><a class="web-only" href="starfall/index.html">星火绘本 · 独立星印</a><a class="web-only" href="academy/index.html">进阶实验 · 独立 32 课</a></div></section>
  ${postLink()}${Letters.invite()}<footer>${note()}</footer></main>`;
  function choose(i){
   $$('[data-chapter]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.chapter===i));
@@ -266,7 +267,7 @@ function mapView(){
     <div class="arrival"><span>${String(x.i+1).padStart(2,'0')}　${x.boss?'首领':'关卡'}</span><small>${sig('light')}${won?'已点亮':here?'下一站':'未点亮'}</small></div>
     <div class="host">${keeper(x)}<div><h3>${x.n}</h3><p>${TOPIC[x.i]}</p>${pips(x)}</div></div>
     <p class="quest-line">${trailTips[x.i]}</p>
-    <div class="prize">${gearPic(x.i)}<span>${has(x.id+'.trial')?'已装备':'机关奖励'} · ${x.gear.n}</span></div>
+    <div class="prize">${gearPic(x.i)}<span>${has(x.id+'.trial')?'能力已启用':'机关奖励'} · ${x.gear.n}</span></div>
     <div class="room-acts"><a class="btn ${here?'':'alt'}" href="#play-${x.id}">${ready?(won?'重访':'进入本层'):'自由探索'}</a><a href="#guide-${x.id}">看攻略</a><a href="#lens-${x.id}">架构图</a></div></article>`}).join('')}</div>
     <p class="map-note">${all?'十五盏灯都亮了。还可以回去找遗漏的装备。':'主线从'+f.n+'继续。自由探索可以提前试玩其他楼层，跳过的灯仍要回来点亮。'}</p>`
  }
@@ -296,7 +297,13 @@ function bagView(){const x=xp(),l=level(x),a=need(l),b=need(l+1),own=owned().len
 
 /* ---------- 在迷宫里 ---------- */
 let rooms=window.World;
-const pocket=Footpath.path($('#strip'),act,changePath);
+const pocket=Footpath.path($('#strip'),act,changePath,collectFish);
+function collectFish(o){
+ const reward=earn(cur.id+'.'+o.id,2);
+ if(!reward)return;
+ Sfx.play('shine',.43,1.23);rooms.call('soft',1);rooms.act('eat');
+ toast('捡到一条小鱼。'+gain(reward))
+}
 function changePath(quick){
  if(!cur||wbusy)return;
  const f=cur;
@@ -377,10 +384,10 @@ function act(o){if(wbusy||!cur)return;const f=cur;if(o.t!=="foe")rooms.act(o.t==
  }
  if(o.t==='foe'){wbusy=true;rooms.stop();battle(f,won=>{if(cur!==f)return;if(won){rooms.mark('foe');nearO=null}wbusy=false;rooms.start();hud();dock()})}
  if(o.t==='stairs')location.hash=f.i<14?'#play-'+F[f.i+1].id:'#map'}
-async function playView(f){cur=f;nearO=null;seenIds=new Set;wbusy=false;
+async function playView(f,resumeStone=null){cur=f;nearO=null;seenIds=new Set;wbusy=false;
  readyToWalk=false;$('#dock').removeAttribute('data-key');$('#dock').innerHTML='<div class="preparing">正在点起路灯…</div>';
  rooms=Footpath.quick||!Footpath.canDraw()?pocket:World;
- if(!rooms.ok&&!rooms.init($('#gl'),{routeChanged:dock,busy:()=>wbusy,near:o=>{nearO=o;dock()},act,map:()=>World.minimap($('#mini')),fish:o=>{Sfx.play('shine',.43,1.23);rooms.call('soft',1);rooms.act('eat');const g=earn(cur.id+'.'+o.id,2);toast('捡到一条小鱼。'+gain(g))}})){Footpath.unavailable();rooms=pocket}
+ if(!rooms.ok&&!rooms.init($('#gl'),{routeChanged:dock,busy:()=>wbusy,near:o=>{nearO=o;dock()},act,map:()=>World.minimap($('#mini')),fish:collectFish})){Footpath.unavailable();rooms=pocket}
  playEl.classList.toggle('quick',rooms===pocket);
  $('#strip').hidden=rooms!==pocket;
  if(rooms!==pocket)$('#strip').replaceChildren();
@@ -390,10 +397,14 @@ async function playView(f){cur=f;nearO=null;seenIds=new Set;wbusy=false;
  catch(err){
   if(current===pocket)throw err;
   if(cur!==f||rooms!==current)return;
-  console.warn('场景未能载入，改用插画路线图',err);Footpath.unavailable();current.stop();return playView(f)
+  console.warn('场景未能载入，改用插画路线图',err);Footpath.unavailable();current.stop();return playView(f,resumeStone)
  }
  if(!ok||cur!==f||rooms!==current)return;
  readyToWalk=true;current.start();dock();current.call('hello');
+ if(resumeStone!==null&&objective(f)==='s'+resumeStone){
+  const stone=current._t.objs.find(o=>o.id==='s'+resumeStone);
+  if(stone){act(stone);return}
+ }
  if(current!==pocket&&!has('f1.s0')&&f.i===0)toast('点地面走，点爪印让双猫带路')
 }
 function leave(){if(playEl.hidden)return;readyToWalk=false;returnFloor=cur?.id;rooms.stop();if(rooms===pocket)$('#strip').replaceChildren();playEl.hidden=true;document.body.style.overflow='';cur=null;nearO=null}
@@ -596,7 +607,7 @@ const Study=window.createStudy({app,nav,gearPic,face,esc,F,TOPIC});
 st=Passport.parseProgress(st,F);
 Passport.watch(F,()=>st);
 const Letters=window.createLetters({
- F,esc,nav,app,sheet,
+ F,esc,face,nav,app,sheet,
  read:i=>!!st.stamps[F[i].id],
  visited:i=>has(F[i].id+'.s0')||cleared(F[i]),
  stamp(i){
@@ -706,7 +717,7 @@ function fieldGuide(f){
  const steps=[
  ['s0','先猜一猜，再看图', Trail.hint(f,0)+' 在第一块石碑选一个答案，再去「拆图」亲手改一个条件。先猜错也能拿到预测经验。'],
  ['s1','到第二块石碑做实验', '先完成小目标，再根据变化选出解释。守护能帮你在本层的每场战斗中挡一次攻击。'],
- ['trial','拨动机关，拿到'+f.gear.n,'选一个数或拖动滑块，点「就猜这个」。偏大或偏小都可以看提示再试。解开机关时自动穿上装备，首次还能补 4 点能量，最多补到上限。'],
+ ['trial','拨动机关，拿到'+f.gear.n,'选一个数或拖动滑块，点「就猜这个」。偏大或偏小都可以看提示再试。解开机关后能力自动生效，首次还能补 4 点能量，最多补到上限。'],
  ['s2',i===14?'送出最后两单':'带线索去第三块石碑',i===14?'慢递和急送各试一次。看清首枚时限和成本，选择两次都满足条件的方案。':Trail.hint(f,2)+'。对照两项研究，看它们解决的问题有什么不同，再用这个思路答一道新题。'],
  ['foe','击败'+f.fn,'本层题库有 '+f.quiz.length+' 题。击退守关怪还要至少答对 '+Encounter.goal(f)+' 道不同的题，并订正这场的错题。掉心后可以花 3 点能量吃小鱼干。可以中途离开，下次接着答。']
  ];
@@ -744,7 +755,12 @@ const goals=[
  '把每千封准时回信的成本降到 3.5 美元内。'
 ];
 
-const Trail=window.createTrail({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMicro});
+const Trail=window.createTrail({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMicro,
+ readField:id=>st.fieldwork[id],
+ writeField(id,mark){
+  if(JSON.stringify(st.fieldwork[id])===JSON.stringify(mark))return;
+  st.fieldwork[id]={...mark};save()
+ }});
 const labLink=f=>`<a href="#lab-${f.id}">${has(f.id+'.insight')?'重做实验':'动手实验'}</a>`;
 const historyLink='<a href="#history">推理时间线</a>';
 const intro=f=>`<div class="metaphor story">${face(f.i%2?'koko':'michi')}<span>${esc(EP[f.i].story)}</span></div>`;
@@ -884,8 +900,10 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
   scrollTo({top:0,behavior:'instant'});return
  }
  if(f&&m[1]==='play'){
-  if(entered.has(f.i)||has(f.id+'.s0')||returnFloor===f.id)return playView(f);
+  const mark=st.fieldwork[f.id],first=!entered.has(f.i);
   entered.add(f.i);
+  if(!first||mark||has(f.id+'.s0')||has(f.id+'.predict')||returnFloor===f.id)
+   return playView(f,first&&mark?.open?mark.stone:null);
   app.innerHTML=nav('map')+`<main class="ix ix-main depart">${Trail.entry(f.i)}${Study.refs(f.i,true)}</main>`;
   Trail.prepare(app,f.i);
   $('[data-explore]').onclick=()=>playView(f);

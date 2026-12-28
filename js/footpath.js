@@ -58,7 +58,7 @@ window.Footpath=(()=>{
    choices.append(b)
   }
  }
- function path(el,act,switchView){
+ function path(el,act,switchView,collectFish){
   let nodes=[],all=[],f;
   const shape=[[12,100],[31,18],[50,74],[69,0],[88,52]],ids=['s0','s1','trial','s2','foe'];
   const find=id=>all.find(n=>n.id===id);
@@ -67,7 +67,7 @@ window.Footpath=(()=>{
    _t:{get objs(){return all}},
    async load(fi,isDone,opts={}){
     f=FLOORS[fi];
-    all=World._t.layout(fi).objs.filter(o=>o.t!=='fish').map(o=>({...o,done:!!isDone(o.id)}));
+    all=World._t.layout(fi).objs.map(o=>({...o,done:!!isDone(o.id)}));
     const names=['先猜','实验','机关',fi===14?'派送':'对照','点灯'];
     const pts=shape.map(([x,y])=>[x*10,y*4]);
     const d=pts.map(([x,y],i)=>{
@@ -83,14 +83,33 @@ window.Footpath=(()=>{
          <b>${i+1}</b><span>${names[i]}</span></button>`).join('')}
        </div>${pair(opts.outfit??fi)}
       </div>
-      <div class="pocket-choices"><button data-place="post">雪团</button><button data-place="shelf">书架</button><button data-place="quest">委托</button>
-      ${canDraw()?'<button class="walk-again">3D 漫游</button>':'<span>插画路线</span>'}</div></div>`;
+      <div class="pocket-choices"><button data-place="post">读雪团来信</button><button data-place="shelf">书架</button><button data-place="quest">委托</button>
+      ${all.some(o=>o.t==='fish')?'<button class="pocket-fish">捡小鱼</button>':''}
+      ${canDraw()?'<button class="walk-again">3D 漫游</button>':'<span>插画路线</span>'}</div>
+      ${f.gear.fx.speed?'<small class="paper-speed" hidden></small>':''}</div>`;
     nodes=[...el.querySelectorAll('button[data-place]')];
     for(const b of nodes){
      const o=find(b.dataset.place);
      b.onclick=()=>act(o);
      if(o?.done)api.mark(o.id)
     }
+    const fishButton=el.querySelector('.pocket-fish');
+    if(fishButton){
+     const fish=all.filter(o=>o.t==='fish');
+     function showFish(){
+      const left=fish.filter(o=>!o.done).length;
+      fishButton.disabled=!left;
+      fishButton.textContent=left?'捡小鱼':'小鱼已拾齐';
+      fishButton.setAttribute('aria-label',left?'捡小鱼，本层还有 '+left+' 条':'本层小鱼已拾齐')
+     }
+     fishButton.onclick=()=>{
+      const next=fish.find(o=>!o.done);
+      if(!next)return;
+      collectFish(next);next.done=true;showFish()
+     };
+     showFish()
+    }
+    api.setSpeed(opts.speed||1);
     const back=el.querySelector('.walk-again');
     if(back)back.onclick=()=>switchView(false);
     el.hidden=false;return true
@@ -100,7 +119,11 @@ window.Footpath=(()=>{
     if(!obj)return;
     obj.done=true;
     const b=nodes.find(e=>e.dataset.place===id);
-    if(b&&b.querySelector('b')){
+    if(id==='post'&&b){
+     b.classList.add('read-letter');
+     b.textContent='再读来信 ✓';
+     b.setAttribute('aria-label','再读雪团来信，'+window.Postcards[f.i].title+'，已盖邮戳')
+    }else if(b&&b.querySelector('b')){
      b.classList.add('visited');b.querySelector('b').textContent='✓';
      b.setAttribute('aria-label',b.querySelector('span').textContent+'，已完成')
     }
@@ -115,7 +138,14 @@ window.Footpath=(()=>{
    call(mood,which=0){Sfx.meow(which?'koko':'michi',mood,{level:.55})},
    goTo(id,fn){if(find(id))fn()},
    movingTo:()=>null,
-   ringGuide:no,cancelRoute:no,start:no,stop:no,act:no,setSpeed:no,jump:no
+   setSpeed(value){
+    const note=el.querySelector('.paper-speed');
+    if(note){
+     note.hidden=value<=1;
+     if(!note.hidden)note.textContent='纸上点选就能到站。'+f.gear.n+'让双猫在 3D 漫游时走快 '+Math.round((value-1)*100)+'%。'
+    }
+   },
+   ringGuide:no,cancelRoute:no,start:no,stop:no,act:no,jump:no
   };
   return api
  }

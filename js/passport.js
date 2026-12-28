@@ -7,13 +7,28 @@ window.Passport=(()=>{
  const int=(v,low,hi,d=low)=>Number.isSafeInteger(v)&&v>=low&&v<=hi?v:d;
  const tags=['s0','s1','trial','s2','foe','insight','quest','predict','chronicle','picture','evidence','fish0','fish1','fish2'];
  const slots=['version','q','hp','full','h','combo','shield','first','spec','routed','missed','right','opts','gone'];
+ function fieldmark(raw){
+  if(!dict(raw)||int(raw.stone,0,2,-1)<0)return null;
+  const result={stone:raw.stone,pane:int(raw.pane,0,4,[0,2,3][raw.stone]),open:raw.open===true};
+  if(int(raw.guess,0,1,-1)>=0)result.guess=raw.guess;
+  if(int(raw.room,0,15,-1)>=0)result.room=raw.room;
+  if(Array.isArray(raw.seen))result.seen=[...new Set(raw.seen.filter(v=>int(v,0,4,-1)>=0))];
+  if(dict(raw.settings)){
+   result.settings={};
+   for(const key of ['choice','merge','flip','gen','template','query','mode','head','heads','multi','temp']){
+    const v=int(raw.settings[key],0,8,-1);if(v>=0)result.settings[key]=v
+   }
+  }
+  return result
+ }
  function parseProgress(raw,F,notes=true){
   if(!dict(raw)||!dict(raw.done))throw Error('缺少地下城进度。');
-  const s={done:{},battles:{},notes:{},keep:{},keepSig:{},recall:{},stamps:{},
+  const s={done:{},battles:{},notes:{},keep:{},keepSig:{},recall:{},stamps:{},fieldwork:{},
    lead:raw.lead==='koko'?'koko':'michi',mail:int(raw.mail,0,2),outfit:-1,
    at:int(raw.at,0,8640000000000000),epoch:int(raw.epoch,0,8640000000000000)};
   let cap=10;
   for(const [i,f] of F.entries()){
+   const mark=fieldmark(raw.fieldwork?.[f.id]);if(mark)s.fieldwork[f.id]=mark;
    const keys=tags.concat(f.res.map((_,j)=>'r'+j));
    if(i===14)keys.push('express','dispatch');
    for(const tag of keys){

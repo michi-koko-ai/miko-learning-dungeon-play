@@ -48,6 +48,17 @@
 .letter-sources{border-top:1px dashed #ceac84;display:flex;flex-wrap:wrap;gap:4px 16px;padding:9px 0 5px;font-size:15px}
 .letter-sources a{color:#8e411d;line-height:1.72;font-weight:600;padding-block:4px}
 .letter-back small{display:block;color:var(--pine);font-weight:700}
+.letter-look{clear:both;margin:12px 0;border-block:1px solid #decda9;color:#493828}
+.letter-look>summary{padding:11px 2px;font-size:16px;line-height:1.45;font-weight:700;color:var(--pine);cursor:pointer}
+.letter-speaker{display:flex;align-items:flex-start;gap:9px;margin:9px 0}
+.letter-speaker .face{--s:44px;flex:none}
+.letter-look .letter-speaker p{margin:0;line-height:1.58;font-size:16px}
+.letter-speaker p b{display:block;color:var(--pine);font-size:14px}
+.look-choices{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 12px}
+.look-choices button{min-height:42px;border:1px solid #bb9870;border-radius:11px;padding:7px 12px;background:#fffaf0;color:#543b25;font-size:15px;font-weight:600;text-align:left}
+.look-choices button:is(:hover,:focus-visible){outline:2px solid #835432;outline-offset:1px}
+.look-choices button[aria-pressed=true]{color:#fff;background:#24544b;border-color:#24544b}
+.look-reply:not(:empty){border-top:1px dashed #d4b488;padding:3px 0 6px}
 @media(max-width:650px){
  .mail-invite{gap:10px;padding:14px;font-size:15px;display:grid;grid-template-columns:34% 1fr}
  .mail-invite .letter-art{width:100%;grid-column:1;grid-row:1}

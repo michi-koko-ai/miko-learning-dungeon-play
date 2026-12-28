@@ -284,16 +284,24 @@ window.createStudy=({app,nav,gearPic,face,esc,F,TOPIC})=>{
   const k=room??[0,i===1?2:1,L[i].rooms.length-1][n];
   return `<div class="ix ix-stone" data-k="${k}">${circuit(i,k,false)}<div class="ix-active">${roomBody(i,k,init())}</div>${room==null?glossary(i)+gridLink(i):""}</div>`
  }
- function attachStone(el,i,changed){
+ function attachStone(el,i,changed,saved,onRoom){
   const host=$('.ix-stone',el);if(!host)return;
   const show=k=>{
    const s=init();Sfx.cancel();
    $$('.ix-circuit button',host).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.room===k));
    $('.ix-active',host).innerHTML=roomBody(i,k,s);
-   bindDemo(host,i,k,s,changed)
+   bindDemo(host,i,k,s,changed);onRoom?.(k,s)
   };
   $$('.ix-circuit button',host).forEach(b=>b.onclick=()=>{cue();show(+b.dataset.room)});
-  bindDemo(host,i,+host.dataset.k,init(),changed)
+  const k=+host.dataset.k,state=init(),controls=$('.ix-demo',host);
+  if(saved){
+   for(const key of Object.keys(state)){
+    const v=saved[key];
+    if(Number.isInteger(v)&&controls.querySelector('[data-'+key+'="'+v+'"]'))state[key]=v
+   }
+   $('.ix-active',host).innerHTML=roomBody(i,k,state)
+  }
+  bindDemo(host,i,k,state,changed)
  }
  function architecture(i,k,open=false){
   const step=(x,y,w,f,n,label,caption)=>`<a href="#lens-f${f}-${n}" aria-label="${label} · ${caption}" ${i===f-1&&k===n-1?'aria-current="step"':''}><rect x="${x}" y="${y}" width="${w}" height="39" rx="8"/><text x="${x+w/2}" y="${y+16}">${label}</text><text class="ix-dim" x="${x+w/2}" y="${y+30}">${caption}</text></a>`;

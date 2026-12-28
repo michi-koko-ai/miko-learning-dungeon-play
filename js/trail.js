@@ -1,6 +1,6 @@
 /* The dungeon keeps the same progression keys. Identifiers refer to visible
    rooms (one-based) and to named entries in the research timeline. */
-window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMicro})=>{
+window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMicro,readField,writeField})=>{
  const M=window.Inference,H=window.RESEARCH;
  const $=(s,el)=>el.querySelector(s), $$=(s,el)=>[...el.querySelectorAll(s)];
  const click=()=>window.Sfx?.play('pop',.25,1.16);
@@ -73,7 +73,7 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
    '每秒比特（Gb/s）除以 8 才是每秒字节（GB/s）。1 秒是 1,000 毫秒。短提示、小流量下，独立部署的收益可能抵不过搬运。',[3,2,4],
    '先比较交接与重算，再决定位置。旧会话若搬回比重算快，可以分层存在主机内存或磁盘，沿用第五层的笔记。','DistServe'],
   ['第八层的共同前缀只在部分副本上。路由器（Router）得决定让哪个模型副本接信。',
-   '甲命中但要等 200 ms 再算 30 ms，乙不排队要算 160 ms。谁先回信？',['甲有旧笔记','乙先回'],1,
+   '甲命中但要等 200 ms 再算 30 ms，乙不排队要算 160 ms。谁先回信？',['甲先回','乙先回'],1,
    '先加排队和处理时间。只追缓存命中会把热门副本挤满。只轮流派发又可能丢掉会话开头的复用机会。',
    '冷启动（Cold start）还要下载、载入和预热。要结合排队时长、首枚延迟、KV 占用等信号提前扩容。',[3,2,4],
    '缓存命中给甲省了 130 ms 计算。若乙也排队，甲多等的时间小于 130 ms 就仍然值得去。','Preble'],
@@ -124,17 +124,18 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
   '调低甲的排队时间。先找平手点，再看谁更快。',
   '分别拖慢排队和续写。哪一项服务约定被打破了？'
  ];
- function wideView(el,i,n,changed){
+ function wideView(el,i,n,changed,mark=null,onRoom){
   // The same interactive model as the full lesson, with no navigation away from the game.
   const k=path[i][6][n]-1;
-  el.innerHTML=`<div class="trail-local"><small>点房间切换部件，改动图中条件看结果。</small>${Study.stone(i,n,k)}</div>
+  const room=Number.isInteger(mark?.room)&&window.LESSONS[i].rooms[mark.room]?mark.room:k;
+  el.innerHTML=`<div class="trail-local"><small>点房间切换部件，改动图中条件看结果。</small>${Study.stone(i,n,room)}</div>
    <details class="macro"><summary>放回整条推理流程</summary>${routeBar(i)}
    <div class="ix trace-map">${Study.architecture(i,k)}</div></details>`;
-  bindTrack(el);Study.attachStone(el,i,changed);
+  bindTrack(el);Study.attachStone(el,i,changed,mark?.settings,onRoom);
   const local=$('.trail-local',el);
   function point(){
    const tip=$('.ix-room .ix-example small',local);
-   if(!tip||n!==0)return;
+   if(!tip||n!==0||!$('.ix-circuit [data-room="'+k+'"][aria-pressed=true]',local))return;
    tip.textContent=investigate[i];tip.className='working-question';
    // Keep the controls next to the task. Leave the full worked example
    // just below the live observation for readers who want the arithmetic.
@@ -153,7 +154,9 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
     e.preventDefault();click();const page=+floor-1;
     links.forEach(x=>x.removeAttribute('aria-current'));l.setAttribute('aria-current','step');
     rooms.innerHTML=`<button class="trail-jump">回到本层路线</button><small>第 ${floor} 层　·　${esc(F[page].n)}</small>${Study.stone(page,0,+room-1)}${page===i?'':Study.refs(page,true)}`;
-    Study.attachStone(rooms,page);$('.trail-jump',rooms).onclick=()=>wideView(el,i,n,changed);
+    Study.attachStone(rooms,page);$('.trail-jump',rooms).onclick=()=>{
+     onRoom?.(k,{});wideView(el,i,n,changed,null,onRoom)
+    };
     $('.macro',el).open=false;
     $('.ix-room h2',rooms).focus({preventScroll:true});rooms.scrollIntoView({block:'nearest'})
    }
@@ -199,18 +202,22 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
  function reward(f,k){
   const g=earn(f.id+'.'+k);if(g)toast(gain(g));return g
  }
- function predict(el,f){
+ function predict(el,f,previous,onChoice){
   const i=f.i,p=path[i];
   el.innerHTML=`<div class="trail-call">${face('michi')}<span>${esc(p[0])}</span></div><h2>${esc(p[1])}</h2>
    <div class="trail-options">${p[2].map(x=>`<button aria-pressed="false">${esc(x)}</button>`).join('')}</div>
    <div class="trail-result" aria-live="polite">第一次猜就有经验，选错也能再试。</div>`;
   const options=$$('button',el);
-  options.forEach((btn,k)=>btn.onclick=()=>{
-   options.forEach(x=>{x.setAttribute('aria-pressed',btn===x);x.classList.toggle('retry',btn===x&&k!==p[3])});click();
-   reward(f,'predict');
-   window.Sfx?.meow('koko',k===p[3]?'success':'retry',{level:.54});
+  function display(k){
+   const btn=options[k];
+   options.forEach(x=>{x.setAttribute('aria-pressed',btn===x);x.classList.toggle('retry',btn===x&&k!==p[3])});
    $('.trail-result',el).innerHTML=`<b>${k===p[3]?'猜对了！':('再想一步。'+(i?'这里要选「'+esc(p[2][p[3]])+'」。':'这份词表里只响两声。'))}</b><p>${esc(p[4])}</p>
      <div class="trail-call">${face('koko',k===p[3]?'happy':'thinking')}<span>${esc(p[5])}</span></div>`;
+  }
+  if(options[previous])display(previous);
+  options.forEach((btn,k)=>btn.onclick=()=>{
+   display(k);click();reward(f,'predict');onChoice(k);
+   window.Sfx?.meow('koko',k===p[3]?'success':'retry',{level:.54});
    $('.trail-result',el).scrollIntoView({block:'nearest',behavior:'instant'})
   })
  }
@@ -334,7 +341,15 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
  }
  function mount(page,f,n,inspect=false){
   const {bd,ft}=page,i=f.i,p=path[i],final=i===14;
-  const initial=inspect?1:[0,2,3][n];
+  const saved=readField?.(f.id);
+  const expected=!has(f.id+'.s0')?0:!has(f.id+'.s1')?1:has(f.id+'.trial')&&!has(f.id+'.s2')?2:-1;
+  const active=!inspect&&n===expected;
+  const mark=active&&saved?.stone===n?{...saved}:{stone:n,guess:saved?.guess};
+  const taskPane=n===0&&has(f.id+'.predict')?1:[0,2,3][n];
+  const initial=inspect?1:mark.open?mark.pane??taskPane:taskPane;
+  function remember(next){
+   if(active){Object.assign(mark,next);writeField?.(f.id,mark)}
+  }
   const titles=['先猜','拆图','实验',final?'派送':'年表','词典'];
   bd.classList.add('field-live');
   bd.innerHTML=`<div class="field-tabs" role="group" aria-label="本层随身图">${titles.map((x,j)=>`<button data-tab="${j}">${x}</button>`).join('')}</div>
@@ -352,9 +367,11 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
   ft.prepend(action);
   let checkpoint=has(f.id+'.insight')?'earned':'play',selected=initial;
   const done=k=>has(f.id+'.'+k);
-  const focusRoom=p[6][0]-1,comparison=Inquiry.compare(i);
+  const focusRoom=p[6][0]-1,comparison=Inquiry.compare(i,mark.seen);
+  function changedRoom(room,settings){remember({room,settings:{...settings}})}
   function changed(room,settings){
-   if(n===0&&room===focusRoom&&done('predict')&&!done('picture')&&comparison.observe(settings))reward(f,'picture')
+   if(n===0&&room===focusRoom&&done('predict')&&!done('picture')&&comparison.observe(settings))reward(f,'picture');
+   remember({room,settings:{...settings},seen:comparison.observed})
   }
   function focusOn(selector,j){
    if(selected!==j)visit(j);
@@ -401,7 +418,7 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
      const target=local&&!$('.trail-jump',local)&&$('.ix-circuit [data-room="'+focusRoom+'"][aria-pressed=true]',local);
      if(!target){
       suggest('回到刚才的问题','回到图解',()=>{
-       wideView(here,i,n,changed);update(1);focusOn('.ix-example',1)
+       remember({room:focusRoom,settings:{}});wideView(here,i,n,changed,mark,changedRoom);update(1);focusOn('.ix-example',1)
       });
       return
      }
@@ -409,11 +426,11 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
      const selector=row?'[data-query="1"]':'[data-'+comparison.key+'="'+comparison.next+'"]';
      const button=$('.ix-demo '+selector,local);
      if(!button){
-      suggest('重新查看对照','回到图解',()=>{wideView(here,i,n,changed);update(1);focusOn('.ix-example',1)});
+      suggest('重新查看对照','回到图解',()=>{remember({room:focusRoom,settings:{}});wideView(here,i,n,changed,mark,changedRoom);update(1);focusOn('.ix-example',1)});
       return
      }
      button.classList.add('next-change');
-     const hint=i===0?(comparison.next===1?'把四个字合成两枚词元':'再合并「饭团」'):
+     const hint=i===0?(comparison.next===1?'先合并「鲑鱼」，看还剩多少枚':'再合并「饭团」'):
       row?'选中句子中间那一行':comparison.remaining>1?'两个条件分别试一次':'留意变化的地方';
      suggest(hint,row?'看「追」这行':comparison.label,()=>{
       button.click();
@@ -440,14 +457,15 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
    }
   }
   function visit(j){
+   remember({pane:j,open:true});
    update(j);
    tabs.forEach((b,k)=>b.setAttribute('aria-pressed',k===j));
    panes.forEach((x,k)=>x.hidden=k!==j);
    const el=panes[j];page.w.firstChild.scrollTop=0;window.Sfx?.cancel();
    if(el.childElementCount)return;
-   if(j===0)predict(el,f);
+   if(j===0)predict(el,f,mark.guess,k=>remember({guess:k}));
    if(j===1){
-    wideView(el,i,n,changed);update(j)
+    wideView(el,i,n,changed,mark,changedRoom);update(j)
    }
    if(j===2){
     el.innerHTML=micro(f)+`<details><summary>为什么这样做？</summary><p>${esc(p[5])}</p><p>${esc(p[7])}</p></details>`+Study.protocol(i);
@@ -465,6 +483,17 @@ window.createTrail=({F,Study,esc,face,gearPic,has,earn,gain,toast,micro,mountMic
    }
   }
   tabs.forEach((b,j)=>b.onclick=()=>{visit(j);click()});visit(initial);
+  if(initial===1&&mark.settings)requestAnimationFrame(()=>{
+   if(selected!==1||!page.w.isConnected)return;
+   const result=$('.ix-demo '+(i===0?'.ix-atoms':i===1?'.ix-matrix':'.ix-out'),panes[1]);
+   result?.scrollIntoView({block:'center',behavior:'instant'})
+  });
+  // Closing a panel deliberately returns to the field. A browser refresh
+  // while it is open restores its last tab with no synthetic clicks.
+  page.w.addEventListener('click',e=>{
+   if(e.target===page.w||e.target.closest('.field-tabs .ib'))remember({open:false})
+  },true);
+  page.w.addEventListener('keydown',e=>{if(e.key==='Escape')remember({open:false})});
   bd.addEventListener('click',()=>update(selected));
  }
 
