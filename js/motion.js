@@ -151,9 +151,10 @@ window.stepCatMotion=(()=>{
  // foot follows the inverse body motion, including rotation about the root.
  function place(l,ph,g){
    const {front:f,s}=l;
-   const baseX=s*(f?.229:.257),baseZ=f?.536:-.536;
+   const baseX=s*(f?.229:.257);
+   const baseZ=(f?.536:-.536)+(g.move?g.bound*(f?.188:-.127):0);
    const p=l._sole??(l._sole={x:baseX,z:baseZ,h:0,rx:0,ry:0,phase:ph,moving:false,swing:false});
-   const {dt,dx,dz,dYaw,cT,sT,stride,stance,sweep,run,move,pivot}=g;
+   const {dt,dx,dz,dYaw,cT,sT,stride,stance,sweep,run,move,pivot,bound,brake}=g;
    p.landed=false;
    const prev=p.phase,wrapped=ph<prev-.5,step=max(0,ph-prev+(wrapped?1:0));p.phase=ph;
    if(move&&dt>0){
@@ -188,8 +189,15 @@ window.stepCatMotion=(()=>{
       p.tz=damp(p.tz,mix(p.fromZ,tz,p.amplitude),21,dt);
       p.yaw=damp(p.yaw,mix(p.fromYaw,yaw,p.amplitude),21,dt);
       p.x=mix(p.fromX,p.tx,k)+s*(.029-.017*pivot)*h;
-      p.z=mix(p.fromZ,p.tz,k)-.024*sin(tau*a)*h;
-      p.h=mix(p.fromY,0,k)+mix(.126,.201,run)*(1-.31*pivot)*(f?1:.88)*h;
+      // Recover the hind foot under the belly. The fore wrist folds
+      // behind the elbow before the foreleg opens out toward its plant.
+      const gather=(f?-.152:.213)*bound*sin(pi*a)*h;
+      // Just before fore contact the wrist is already opening. The hind
+      // toes trail behind the pelvis immediately after the push. Both
+      // sweeps return to their predicted planted point at zero velocity.
+      const open=f?.32*pulse(.43,.77,.87,1,a):-.26*pulse(0,.11,.22,.51,a);
+      p.z=mix(p.fromZ,p.tz,k)-.024*sin(tau*a)*h+gather+open*bound*p.amplitude;
+      p.h=mix(p.fromY,0,k)+(mix(.126,.201,run)+(f?.059:.102)*bound)*(1-.31*pivot)*(f?1:.88)*h;
       p.rx=mix(p.fromPitch,0,k)+.422*h*(1.25-1.67*a);
       p.ry=mix(p.fromYaw,p.yaw,k)
     }else{
@@ -209,7 +217,7 @@ window.stepCatMotion=(()=>{
    }else if(dt>0){
     if(p.moving){
       p.moving=false;p.swing=false;
-      p.settle=p.h>.01?0:(s>0)===(!!f)?-.148:-.018;
+      p.settle=p.h>.01?0:brake>.18?(f?-.187:-.028)-(s>0?.068:0):(s>0)===(!!f)?-.148:-.018;
       p.fromX=p.x;p.fromZ=p.z;p.fromY=p.h;p.fromPitch=p.rx;p.fromYaw=p.ry;
       p.arc=min(.06,.24*hypot(baseX-p.x,baseZ-p.z))*clamp(1-7*p.h)
     }
@@ -265,6 +273,12 @@ window.stepCatMotion=(()=>{
    this.sit=clamp(this.sit+dt*(sitting?1/(k?.557:.525):-1/standTime));
    this.w=damp(this.w,move?1:0,move?16:12,dt);
    this.r=damp(this.r,ease(1.86,3.17,v),6,dt);
+   // Compare travel with its recent history. The forequarters catch
+   // a sudden stop, while switching to a steady slow walk stays soft.
+   const prior=this._paceHistory??v;
+   const loading=ease(.18,1.53,prior-v);
+   this._paceHistory=damp(prior,v,7.2,dt);
+   this.brakeLoad=damp(this.brakeLoad||0,loading,loading>(this.brakeLoad||0)?22:13,dt);
    this.turn=damp(this.turn,dt>0?clamp(turn/(dt*5.8),-1,1):0,13,dt);
    const w=this.w,r=this.r,s=smooth(this.sit);
    const left=hindStep(k,-1,this.sit),right=hindStep(k,1,this.sit);
@@ -280,7 +294,7 @@ window.stepCatMotion=(()=>{
    const bound=this._bound=move?oldBound+clamp(boundTarget-oldBound,-change,change):damp(oldBound,0,13,dt);
    const stride=mix(mix(1.035,1.522,r),2.188,bound)*(1+.034*pivot)*(k?1.038:1),stance=mix(mix(mix(.633,.441,r),.316,bound),.554,pivot);
    this.ph=wrap(this.ph+sweep/stride);
-   const gait={dt,dx,dz,dYaw:turn,cT:cos(turn),sT:sin(turn),sweep,stride,stance,run:r,move,pivot};
+   const gait={dt,dx,dz,dYaw:turn,cT:cos(turn),sT:sin(turn),sweep,stride,stance,run:r,move,pivot,bound,brake:this.brakeLoad};
    const b=this.at+=dt;
    if(b>=(duration[this.a]||0))this.a='';
    const a=action(this,b,k);
@@ -314,20 +328,43 @@ window.stepCatMotion=(()=>{
    const p=tau*(this.ph-stance*.5),roll=-sin(p+1.51)*strideWeight,lean=this.turn;
    // A cat's head stays much steadier than its shoulders. Idle is still.
    const gallop=tau*(this.ph-.169);
+   const chase=bound*strideWeight*strength;
+   // Read the most recent forefoot heights, including release from a jump.
+   // Extend the wrists in flight and save most compression for contact.
+   const foreHeight=min(this.legs[1].foot.position.y,this.legs[3].foot.position.y);
+   const foreSupport=1-ease(.117,.29,foreHeight);
+   const catchWeight=this.brakeLoad*(.31+.69*foreSupport)*(1-a.spring)*(1-s)*strength;
+   // The hind paws plant around phase zero. The pelvis travels under
+   // the ribs before that contact and extends during the push toward
+   // the forefeet half a cycle later. The shoulder girdle stays free.
+   const flex=cos(tau*(this.ph-.905));
+   const tuckBack=(.042+.20*flex)*chase+.086*catchWeight+
+      .11*(a.hindZ-a.foreZ)*strength;
+   const arch=(.027+.091*flex)*chase+.065*catchWeight+
+      .096*(a.hindZ-a.foreZ)*strength;
+   this.spineTravel=tuckBack;this.spineArch=arch;
+   this.flexTrunk?.(tuckBack,arch);
    const bob=-mix(cos(2*p)*mix(.019,.049,r),.072*cos(2*gallop),bound)*strideWeight*strength;
    const sway=(roll*mix(.026,.015,r)+.035*(left.lift-right.lift))*strength;
-   const pitch=a.nod*strength-.366*s+mix(.029*sin(2*p-.22),-.136*cos(gallop),bound)*strideWeight*strength;
-   this.body.position.set(sway+.106*balance,.724+lift+bob-.159*s-a.bend*strength,a.back*strength-.103*s-.039*abs(balance));
+   const pitch=a.nod*strength-.366*s+mix(.029*sin(2*p-.22),-.136*cos(gallop),bound)*strideWeight*strength+.151*catchWeight;
+   this.body.position.set(sway+.106*balance,.724+lift+bob-.159*s-a.bend*strength-.088*catchWeight,
+     a.back*strength-.103*s-.039*abs(balance)+.058*catchWeight);
    this.body.rotation.set(pitch,.029*roll*strength,-sway*.84-.068*lean-.076*balance);
    const neck=new vector(0,.344,.551).applyQuaternion(this.body.quaternion).add(this.body.position);
    // In the v10 chase the nose leads the chest with a low, level gaze.
    // Lower only while bounding, not when turning or landing from a jump.
-   const chase=bound*strideWeight*strength;
-   this.head.position.set(neck.x*.59,neck.y+.272-bob*.69-a.duck+.053*s+.164*pitch*bound-.066*stretch-.059*chase,neck.z+.22*a.duck+.079+.055*w+.049*reach+.112*s+.044*stretch+.053*chase);
+   this.head.position.set(neck.x*.59,
+     neck.y+.272-bob*.69-a.duck+.053*s+.164*pitch*bound-.066*stretch-.176*chase,
+     neck.z+.22*a.duck+.079+.055*w+.049*reach+.112*s+.044*stretch+.177*chase);
    const welcome=this.greeting&&!this.a?(k?.247:.214):0;
    this._chin=dt?damp(this._chin||0,welcome,13,dt):welcome;
-   this.head.rotation.set(-.193-this._chin+.56*a.duck+a.head+.144*pitch+.073*stretch+.017*strideWeight*sin(2*p-.63)*strength,
-    clamp((this.aim||0)+.201*lean+a.gaze*strength,-.56,.56),a.roll*strength+.019*strideWeight*sin(p-.67)*strength);
+   const intent=clamp(this.lookAhead??this.aim??0,-.74,.74);
+   this._eyeAim=damp(this._eyeAim||0,intent,46,dt);
+   const neckTarget=clamp((this.aim||0)+.201*lean+a.gaze*strength,-.56,.56);
+   this._neckAim=dt?damp(this._neckAim??0,neckTarget,14,dt):neckTarget;
+   this.eyeLead=clamp(this._eyeAim-this._neckAim,-.65,.65)*8.2*strength;
+   this.head.rotation.set(-.193-this._chin+.56*a.duck+a.head+.144*pitch+.073*stretch+.121*chase+.017*strideWeight*sin(2*p-.63)*strength,
+    this._neckAim,a.roll*strength+.019*strideWeight*sin(p-.67)*strength);
    const blink=closeLids(this,dt);
    this.lid=clamp(1-(1-blink)*(1-clamp(a.shut)));this.mouth=clamp(a.mouth);
    if(this.mask?.uniforms?.closed)this.mask.uniforms.closed.value=this.lid;
@@ -337,7 +374,7 @@ window.stepCatMotion=(()=>{
     const flick=quiet?0:softPeak(earT,.105,.252)-.14*softPeak(earT-.35,.089,.172);
     const fold=e.fold=damp(e.fold||0,a.ears,24,dt);
     e.rotation.z=side*(-.047-.18*fold-.114*flick)+.022*lean;
-    e.rotation.y=side*(.052+.19*flick+.056*fold)-.059*lean;
+    e.rotation.y=side*(.052+.19*flick+.056*fold)-.059*lean+.29*(this._eyeAim-this._neckAim)*strength;
     e.rotation.x=-.054*w-.234*fold+.062*flick-.038*reach
    });
    if(this.pack){
@@ -361,12 +398,12 @@ window.stepCatMotion=(()=>{
     // A lowered tail balances the reaching paws. At rest the tip curls
     // around the seated cat's flank and stops, without a permanent wave.
     settle=joint._seat=damp(joint._seat??settle,settle,i?57:21,dt);
-    // Michi curls her pale tip back towards the ears. Koko holds his
+    // Michi curls her pale tip back towards the ears. Koko holds her
     // heavier brush level behind the hips before lifting just its end.
     // Both curves relax into the shared counterbalance during a sprint.
-    const arch=k?.011-.022*tip:.021+.329*tip;
+    const arch=k?.135+.097*tip:.021+.329*tip;
     const flick=k?.109-.249*tip*tip:.119-.539*tip*tip;
-    const x=i===0?-1.066-(k?.672:.101)*rest-.527*w-.513*curl*(1-.81*w)+.062*a.bend:
+    const x=i===0?-1.066-(k?.455:.101)*rest-.527*w-.513*curl*(1-.81*w)+.062*a.bend:
       .085+.026*tip+arch*rest-.034*curl+.041*strideWeight*sin(2*p-.31*i)*strength;
     const z=turnWave*(i===0?.172:.051)+this._tailSide*rest*(i===0?(k?.522:.674):flick)+
       (i===0?.112:.043)*sin(p-.27*i)*strideWeight*strength;
@@ -383,8 +420,9 @@ window.stepCatMotion=(()=>{
     const lifted=f&&side<0;
     const wave=lifted?paw:0;
     const folded=side<0?left:right;
-    const shoulder=strideWeight*((f?.067:.045)*cos(tau*ph)+(f?.029:-.029)*bound*sin(gallop))*strength;
-    const root=new vector(side*(f?.247:.254),-.023+(f?.019:-.016)*strideWeight*sin(tau*ph), (f?.51:-.51)+shoulder)
+    const shoulder=strideWeight*((f?.083:.045)*cos(tau*ph)+(f?.061:-.029)*bound*sin(gallop))*strength;
+    const root=new vector(side*(f?.247:.254),-.023+(f?.019:-.016)*strideWeight*sin(tau*ph)+(f?0:.48*arch),
+      (f?.51:-.51)+shoulder+(f?0:.84*tuckBack))
        .applyQuaternion(this.body.quaternion).add(this.body.position);
     const raise=wave*(this.a==='ring'?.556:k?.715:.753)+.18*a.swipe*wave;
     const spring=a.spring;

@@ -127,7 +127,8 @@ const strandShader=new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,
   vec3 n=normalize(N);float l=dot(n,normalize(vec3(-.42,.78,.56)));
   float rim=pow(1.-abs(n.z),2.6)*smoothstep(-.44,.92,n.y-.23*n.x);
   vec3 tone=mix(vec3(.81,.726,.745),vec3(1.09,1.045,1.003),smoothstep(-.66,.85,l));
-  vec3 c=vC*tone+vec3(.047,.044,.078)*(1.-vC)+vec3(.296,.204,.118)*rim;
+  float pale=smoothstep(.28,.82,max(vC.r,max(vC.g,vC.b)));
+  vec3 c=vC*tone+vec3(.035,.039,.05)*(1.-vC)+mix(vec3(.14,.15,.17),vec3(.23,.19,.15),pale)*rim;
   gl_FragColor=vec4(c,1.);}`});
 const pigment=(a,b,u)=>new T.Color(a).lerp(new T.Color(b),clamp(u));
 function plumeBuilder(parent,seed,coatHair=false){
@@ -169,19 +170,22 @@ function coat(k,x,y,z){
  const flow=z+.063*sin(8*y-3*x)+.026*sin(21*y+5*x)+.04*x,
        nap=.5+.5*cos(29*x+11*y+4*z+sin(flow*13));
  if(k){
-  const bib=ease(.59,.87,z)*ease(.325,.02,abs(x))*ease(-.4,.12,y);
-  const bands=cos(15*flow+7*y+2.6*cos(4*x)+1.6);
-  const base=.315+.17*bands+.074*sin(32*flow+11*y)+.14*nap;
-  return pigment(0x30272f,0x896956,base)
-   .lerp(new T.Color(0xb49a88),bib*(.32+.21*sin(41*x+8*y)))
+  const belly=ease(-.056,-.26,y+.023*sin(13*z+4*x))*ease(.64,.25,abs(z+.035));
+  const flank=ease(.19,-.15,y);
+  const silver=.42+.22*cos(16*flow+4*y)+.19*nap;
+  const graphite=pigment(0x26252c,0x515058,.21+.30*nap+.12*flank*cos(12*flow));
+  return graphite.lerp(pigment(0x8b898f,0xc0bdc1,silver),belly)
  }
- const high=ease(-.14,.176,y+.11*sin(8*x+4*z)+.024*sin(24*z-6*x));
- const ochre=ease(-.4,.21,cos(flow*6+6*x+3.1)+.25*sin(21*y+11*x));
- const offset=.11*sin(18*y-5*z)+.051*cos(19*x+8*z);
- const patches=ease(-.22,.068,y+.14*nap+.13*sin(8*z+10*x)+offset);
- const cream=pigment(0xf5dccb,0xfff7eb,.47+.86*y+.19*nap);
- const colour=pigment(0x8e675f,0xf3b071,ochre);
- return cream.lerp(colour,(.67*patches+.33*high)*(.68+.26*nap))
+ // Island shapes are attached to the cat's own spine and flanks. Leave
+ // an ivory shoulder, space between the spots, and an unbroken white belly.
+ const edge=.024*sin(18*z+10*x)+.013*sin(25*y+7*z);
+ const patch=(cx,cz,wx,wz)=>1-ease(.71,1.07,((x-cx)/wx)**2+((z-cz)/wz)**2+edge*4);
+ const back=ease(-.16,.12,y+edge);
+ const apricot=max(patch(-.26,-.03,.29,.31),patch(.27,-.51,.24,.22));
+ const smoke=max(patch(.12,-.28,.28,.32),patch(-.20,-.64,.27,.16));
+ const cream=pigment(0xf3e6db,0xfffbf3,.51+.17*nap+.24*y);
+ return cream.lerp(pigment(0xd8a074,0xf5be87,.35+.43*nap),back*apricot)
+  .lerp(pigment(0x807a7e,0xb0a0a0,.29+.39*nap),back*smoke)
 }
 // Track a point on the underlying pose, never the painted tips. The second
 // filter lets a longer lock settle after the short hair underneath it.
@@ -205,12 +209,31 @@ function furResponse(k){
 }
 // All vertices in an individual lock share the same rest frame. The root
 // stays sewn to its skin. Only the flexible free length receives inertia.
-function brushMaterial(front,rear=front,leg=false){
+// Both the hide and its outer coat bend in the same rest coordinates.
+// Displacement dies out at the base of the neck. The freely moving
+// hindquarters gather under the waist while the saddle still sits on it.
+const trunkBend=`uniform vec2 spine;
+ vec3 bendBack(vec3 p){
+  float u=clamp((.46-p.z)/1.30,0.,1.);
+  p.y+=spine.y*(4.*u*(1.-u)-.20*u);
+  p.z+=spine.x*u*u*(3.-2.*u);
+  return p;
+ }
+ vec3 bendNormal(vec3 p,vec3 n){
+  float u=(.46-p.z)/1.30;
+  if(u<=0.||u>=1.)return n;
+  float rise=-spine.y*(3.80-8.*u)/1.30;
+  float lengthScale=1.-spine.x*6.*u*(1.-u)/1.30;
+  n.z=(n.z-n.y*rise)/lengthScale;
+  return normalize(n);
+ }`;
+function brushMaterial(front,rear=front,leg=false,spine=null){
  return new T.ShaderMaterial({
-  uniforms:{f0:{value:front.near},f1:{value:front.far},r0:{value:rear.near},r1:{value:rear.far}},
+  uniforms:{f0:{value:front.near},f1:{value:front.far},r0:{value:rear.near},r1:{value:rear.far},spine:spine||{value:new T.Vector2()}},
   vertexColors:true,side:T.DoubleSide,
   defines:leg?{LIMB:1}:{},
-  vertexShader:`attribute vec3 brush;uniform vec3 f0,f1,r0,r1;
+  vertexShader:`${trunkBend}
+   attribute vec3 brush;uniform vec3 f0,f1,r0,r1;
    varying vec3 N,C;varying vec2 fibre;
    void main(){
     vec3 p=position;
@@ -230,8 +253,13 @@ function brushMaterial(front,rear=front,leg=false){
      float throat=1.-smoothstep(.27,.39,abs(p.x));
      float gap=.887+.052*smoothstep(.135,.235,p.y);
      p.z-=throat*max(0.,p.z-gap);
+     p=bendBack(p);
     #endif
-    N=normalMatrix*normalize(normal+slip*flex*1.75);C=color;fibre=brush.xy;
+    vec3 n=normalize(normal+slip*flex*1.75);
+    #ifndef LIMB
+     n=bendNormal(position,n);
+    #endif
+    N=normalMatrix*n;C=color;fibre=brush.xy;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`,
   fragmentShader:`varying vec3 N,C;varying vec2 fibre;
@@ -250,8 +278,10 @@ function brushMaterial(front,rear=front,leg=false){
     float silk=(.018*weave+.04*(.5-abs(u)))*smoothstep(.0,.14,v);
     vec3 tone=mix(vec3(.76,.69,.73),vec3(1.068,1.038,.999),sun);
     vec3 col=C*tone+vec3(.031,.032,.048)*(1.-C);
-    col+=vec3(1.,.87,.75)*(silk+(.081*v-.031)*v)+vec3(.286,.194,.138)*rim;
-    col+=vec3(.08,.049,.014)*pow(sun,3.)*v;
+    float pale=smoothstep(.30,.82,max(C.r,max(C.g,C.b)));
+    col+=mix(vec3(.91,.94,1.),vec3(1.,.91,.82),pale)*(silk+(.061*v-.029)*v);
+    col+=mix(vec3(.13,.14,.16),vec3(.22,.18,.15),pale)*rim;
+    col+=mix(vec3(.024,.027,.036),vec3(.055,.044,.028),pale)*pow(sun,3.)*v;
     col*=1.-.06*(1.-v)*smoothstep(.015,.32,abs(u));
     // Preserve brush detail in a pale coat in the brightest key light.
     col-=.63*max(col-vec3(.88,.845,.805),vec3(0.));
@@ -278,8 +308,67 @@ function bindCoatMotion(cat){
  }
 }
 
+// Nape hair grows across the neck, with roots below the ears and ends
+// covering the shoulder. Both anchors move during a stride or a head turn.
+function neckRuff(cat){
+ const {root,head,body,k}=cat,neck=group(root);
+ const coat=plumeBuilder(neck,k?8017:8011),up=V(0,1,0),a=V(),b=V(),direction=V();
+ const rows=15,sides=36,xyz=[],rgb=[],indices=[];
+ function surface(t,angle){
+  const collar=sin(P*t),flank=cos(angle),forward=sin(angle);
+  const width=(k?.331:.307)+.042*collar-.056*t;
+  return V(width*flank,t,.060*t+(.232+.031*collar)*forward)
+ }
+ function colour(t,angle){
+  const lock=.5+.5*cos(12*angle+3.8*t+.61*sin(8*angle-5*t));
+  if(k)return pigment(0x302f34,0x656269,.18+.32*lock);
+  const white=pigment(0xe7d9ce,0xfff4e9,.49+.34*lock);
+  const patch=cos(angle)>0?0xa39798:0xe5b083;
+  return white.lerp(new T.Color(patch),.47*ease(.47,.91,t)*ease(-.08,-.80,sin(angle)))
+ }
+ for(let i=0;i<=rows;i++)for(let j=0;j<sides;j++){
+  const t=i/rows,angle=TAU*j/sides,pt=surface(t,angle);
+  xyz.push(pt.x,pt.y,pt.z);rgb.push(...colour(t,angle).toArray());
+  if(i){const here=i*sides+j,next=i*sides+(j+1)%sides;
+   indices.push(here-sides,here,next,next,next-sides,here-sides)}
+ }
+ const skin=new T.BufferGeometry();
+ skin.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+ skin.setAttribute('color',new T.Float32BufferAttribute(rgb,3));skin.setIndex(indices);skin.computeVertexNormals();
+ neck.add(new T.Mesh(skin,strandShader));
+ for(let i=0;i<620;i++){
+  const angle=coat.rand()*TAU,t=.17+.81*coat.rand(),n=V(cos(angle),0,sin(angle));
+  const p=surface(t,angle),side=n.x,back=ease(.11,-.86,n.z);
+  const wave=sin(9*angle+4*t),fine=i%3===0;
+  const comb=V(.24*side+.065*wave,-1,-.10-.30*back);
+  coat.add(p,n,comb,fine?.004:.017,(.20+.18*back+.11*t)*(.78+.29*coat.rand()),
+   colour(t,angle),.012+.019*back)
+ }
+ const hair=coat.finish();
+ if(cat.mapRanges){mapRange(cat.mapRanges,skin,mapGrid(sides,rows,true,0,true,1));mapRange(cat.mapRanges,hair.geometry,mapLocks(hair.geometry))}
+ cat.updateNeck=()=>{
+  a.set(0,.115,.46).applyQuaternion(body.quaternion).add(body.position);
+  b.set(0,-.085,-.105).applyQuaternion(head.quaternion).add(head.position);
+  direction.subVectors(b,a);neck.position.copy(a);neck.scale.y=direction.length();
+  neck.quaternion.setFromUnitVectors(up,direction.normalize())
+ }
+}
+function mantlePoint(k,fi,u,t){
+  const p=(2*u-1)*(1.52+.15*t+.21*sin(P*t)),side=sin(p),q=cos(p);
+  const wave=cos(11*p),fold=.013*t*wave;
+  const width=(k?.512:.492)*(.914+.11*sin(P*t)-.057*t*t)+fold;
+  // Scoop the neck opening around the nape. A high straight front edge
+  // cuts a triangular notch out of the fur when the cat lowers her head.
+  const neckOpening=(1-t)**2*max(0,q)**1.48;
+  const x=width*side,y=.135*(1-t)**2-.032*t+(.451+.028*sin(P*t)-.049*t*t+fold)*q-.128*neckOpening;
+  const petal=fi===0&&!k?.064:fi===1?.047:.017;
+  const z=.526-.129*side*side-t*(1.020-.19*side*side)-(.025+petal)*t*t*wave-.32*neckOpening;
+  return [x,y,z,p]
+}
+
 function bodyFur(cat){
  bindCoatMotion(cat);
+ neckRuff(cat);
  const {body,k}=cat, tufts=plumeBuilder(body,k?211:213,true),{rand,add}=tufts;
  const skin=new T.SphereGeometry(1,54,38),attrs=skin.attributes.position,C=[];
  function surface(x,y,z){
@@ -293,8 +382,24 @@ function bodyFur(cat){
   attrs.setXYZ(i,p.x,p.y,p.z);C.push(...coat(k,p.x,p.y,p.z).toArray())
  }
  skin.setAttribute('color',new T.Float32BufferAttribute(C,3));skin.computeVertexNormals();
- body.add(new T.Mesh(skin,strandShader));
+ cat.spineUniform={value:new T.Vector2()};
+ const hideMaterial=strandShader.clone();
+ hideMaterial.uniforms.spine=cat.spineUniform;
+ hideMaterial.vertexShader=`${trunkBend}
+   varying vec3 vC;varying vec3 N;
+   void main(){vC=color;N=normalMatrix*bendNormal(position,normal);
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(bendBack(position),1.);}`;
+ const torso=new T.Mesh(skin,hideMaterial);torso.name='body coat';body.add(torso);
  const mane=ball(body,(x,y,z)=>coat(k,.39*x,.22+y*.35,.55+z*.37),0,.167,.506,k?.423:.398,.446,.388,32);mane.material=strandShader;
+ // Keep the chest pad beneath the flowing neck. Its old spherical crown
+ // peeked through the collar as a smooth wedge when the head lowered.
+ const chest=mane.geometry.attributes.position;
+ for(let i=0;i<chest.count;i++){
+  const y=chest.getY(i),z=chest.getZ(i);
+  const rear=1-ease(.49,.94,z),nape=ease(-.02,.67,y)*rear;
+  chest.setXYZ(i,chest.getX(i)*(1-.14*nape),y-.85*max(0,y+.02)*rear,z+.24*nape)
+ }
+ mane.geometry.computeVertexNormals();
  if(cat.mapRanges)for(const g of [skin,mane.geometry])mapRange(cat.mapRanges,g,mapSurface(g));
  // Lay the coat along the spine and down the sides. Shorten the locks
  // under the mantle. Leave the exposed rump, elbows and belly soft.
@@ -308,10 +413,11 @@ function bodyFur(cat){
   const flank=ease(-.47,-.21,p.y),rump=1-ease(-.77,-.33,p.z);
   const fall=.41+flank*.37+rump*.28,swirl=sin(14*p.z+6*p.x+.68*cos(11*y));
   const dir=V(.39*x+.08*swirl,-.67+.38*y+.32*swirl,-.75+.27*z+.25*sin(p.y*13));
-  const len=(k?.203:.163)*(.68+.53*rand())*fall*(guard?1.16:1);
+  const belly=k?ease(-.11,-.31,p.y)*ease(.68,.36,abs(p.z)):0;
+  dir.x+=belly*.45*sin(22*p.z+11*p.x);
+  const len=(k?.253:.199)*(.68+.53*rand())*(fall+.48*belly)*(guard?1.16:1);
   const c=coat(k,p.x,p.y,p.z);
-  if(k)c.lerp(pigment(0x30262b,0x705145,.52+.35*swirl),.23);
-  add(p,n,dir,(guard?.0045:.023)*(.7+rand()*.77),shoulder?.71*len:len,c,shoulder?.008:(k?.026:.022)*fall)
+  add(p,n,dir,(guard?.0036:.023)*(.7+rand()*.77),shoulder?.71*len:len,c,shoulder?.008:(k?.037:.026)*fall+.036*belly)
  }
  // Layered neck frill above the straps, falling into the chest below.
  // The parted throat forms a soft V behind the bell, not a rigid collar.
@@ -328,16 +434,16 @@ function bodyFur(cat){
   const guard=i%3===0,tuft=guard?.004:.020;
   const n=V(x,(upper?.085:-.15)-down*.21,z).normalize();
   const sweep=sin(11*a+7*down)+.33*sin(29*a+w*3);
-  const dir=V(x*(upper?.85:.56)+side*(.21*sweep+.26*(w-.5)),upper?-.79+.35*stripe:-1,
-    (upper?.35:.43)*z-.45*along);
-  const length=(k?.209:.171)*(.64+.47*w)*(guard?1.16:1)*(upper?1:1.03+.33*front-.24*down);
-  const hair=k?pigment(0x282029,0x886858,.17+.35*stripe+.16*w+.18*sweep):
-    pigment(0xe2bfae,0xfff4e7,.41+.29*w+.12*sweep+.14*stripe);
-  if(k)hair.lerp(new T.Color(0xc7b7a8),(.045+.32*front)*stripe*stripe*(guard?.93:.55));
+  const dir=V(x*(upper?.85:.70)+side*(.21*sweep+.26*(w-.5)),upper?-.79+.35*stripe:-.86,
+    (upper?.29:.17)*z-.52*along-.12*(1-z));
+  const length=(k?.278:.212)*(.74+.47*w)*(guard?1.16:1)*(upper?1:.96-.20*front-.13*down);
+  const hair=k?pigment(0x26242c,0x68656d,.17+.35*stripe+.16*w+.18*sweep):
+    pigment(0xe8d7ca,0xfff7ed,.41+.29*w+.12*sweep+.14*stripe);
+  if(k)hair.lerp(new T.Color(0xc3bec2),(.035+.25*front)*stripe*stripe*(guard?.93:.55));
   const cover=cat.fi===4||cat.fi===11?.57:1;
   const exposed=upper?ease(.125,.276,y):ease(.1,-.056,y);
   const room=mix(cover*.32,1,exposed);
-  add(p,n,dir,tuft*(.68+.67*rand()),length*room,hair,(k?.047:.025)*room)
+  add(p,n,dir,tuft*(.68+.67*rand()),length*room,hair,(k?.071:.042)*room)
  }
  // Fan out from beneath each cheek. Fine highlights overlap the seam
  // between the head and the fitted collar without covering its centre.
@@ -348,13 +454,28 @@ function bodyFur(cat){
   const guard=i%4<2,flow=sin(16*u-3*v);
   const dir=V(s*(.52+.38*sin(a)+.21*flow),-.91+.35*sin(a)+.17*flow,
     .64*cos(a)-.52*sin(a));
-  const color=k?pigment(0x372e34,0x987969,.37+.19*flow+.24*rand()):
-    pigment(0xe2bead,0xfff7eb,.65+.19*flow);
-  if(k&&guard)color.lerp(new T.Color(0xd4c0ae),.08+.29*rand());
-  const length=(k?.185:.131)*(.62+.38*rand())*(.68+.56*u);
+  const color=k?pigment(0x302e35,0x74717a,.32+.19*flow+.24*rand()):
+    pigment(0xe9d7cb,0xfff7eb,.65+.19*flow);
+  if(k&&guard)color.lerp(new T.Color(0xbdbac0),.04+.21*rand());
+  const length=(k?.249:.177)*(.62+.38*rand())*(.68+.56*u);
   add(p,n,dir,guard?.003:.010,length,color,.024+.017*u)
  }
- const fur=tufts.finish(brushMaterial(cat.coatMotion.shoulder,cat.coatMotion.hip));
+ // Part the guard hairs where the cloth meets the shoulder. A few locks
+ // lie over the binding just as they do beside the ribbon in the model
+ // sheets, breaking up the hard line between dark head and green silk.
+
+ for(let j=0;j<440;j++){
+  const u=rand(),t=.018+.026*rand();
+  const front=mantlePoint(k,cat.fi,u,t),next=mantlePoint(k,cat.fi,u,t+.065);
+  const angle=(2*u-1)*1.54,normal=V(sin(angle),cos(angle),.26).normalize();
+  const start=V(...front.slice(0,3)).addScaledVector(normal,.005);
+  const comb=V(next[0]-front[0],next[1]-front[1],next[2]-front[2]).normalize();
+  comb.x+=.28*sin(angle);comb.y-=.18*abs(sin(angle));
+  const stripe=.46+.22*sin(43*u+3*t)+.20*rand();
+  const shade=k?pigment(0x35333b,0x69656c,stripe):pigment(0xe8d8cd,0xfff6ea,.45+.48*stripe);
+  add(start,normal,comb,j%3?.011:.004,.063+.085*rand(),shade,.012)
+ }
+ const fur=tufts.finish(brushMaterial(cat.coatMotion.shoulder,cat.coatMotion.hip,false,cat.spineUniform));
  if(cat.mapRanges)mapRange(cat.mapRanges,fur.geometry,mapLocks(fur.geometry))
 }
 
@@ -368,13 +489,14 @@ function scalp(k,x,y,z){
   // Koko's lower tabby bands sweep down from the outside corner of
   // the eye, turning into a darker fringe just behind the ear.
   const bars=ease(.21,.46,a)*ease(-.29,.08,z)*cos(36*y+7*z+3*strand-.47);
-  const c=pigment(0x30272b,0x79614e,.356+.17*tabby+.14*sin(8*x+6*z)+strand*3+.17*bars+.166*cheek);
-  return c.lerp(new T.Color(0xb59883),cheek*ease(-.04,-.31,y)*.56)
+  const forehead=ease(-.18,.23,z);
+  const c=pigment(0x26242a,0x7e7980,.26+.09*forehead+.11*tabby*forehead+strand*1.7+.26*bars*cheek+.17*cheek);
+  return c.lerp(new T.Color(0xbab5bb),cheek*ease(-.01,-.29,y)*.67)
  }
  const left=pigment(0xda8d58,0xffc88d,.54+.26*sin(19*x+7*z)+3*strand);
- const right=pigment(0x725457,0xa8816f,.34+.26*sin(11*x+9*y)+2*strand);
+ const right=pigment(0x70686d,0xa99b98,.34+.26*sin(11*x+9*y)+2*strand);
  const c=left.lerp(right,ease(-.076,.059,part));
- const blaze=1-ease(.014,.105,abs(part)+.16*y);
+ const blaze=1-ease(.027,.125,abs(part)+.14*y);
  const white=max(blaze*.91,(1-ease(-.25,.037,y+strand-.05*x))*.96);
  return c.lerp(new T.Color(0xffeee2),white)
 }
@@ -384,11 +506,14 @@ function face(cat){
  const bulge=(x,y,w,h)=>Math.exp(-x*x/(w*w)-y*y/(h*h));
  function surface(x,y,z){
   const X=.565*x*(1-.089*y-.119*y*y),Y=.475*y;
-  let depth=.493*z*(1-.035*y);
+  // A kitten's occiput turns inward below the ear; the flowing mane
+  // supplies the nape volume. A full sphere here reads square in profile.
+  const occiput=ease(-.05,-.72,z);
+  let depth=.493*z*(1-.035*y)*(1-occiput*(.24+.09*ease(.08,-.67,y)));
   if(z>0){
-   const nose=.078*bulge(X,Y+.175,.132,.116)+.047*bulge(X,Y+.210,.069,.047);
-   const muzzle=.081*bulge(abs(X)-.073,Y+.26,.105,.093);
-   const chin=.111*bulge(X,Y+.342,.146,.079);
+   const nose=.086*bulge(X,Y+.163,.139,.122)+.061*bulge(X,Y+.210,.077,.056);
+   const muzzle=.100*bulge(abs(X)-.080,Y+.25,.114,.101);
+   const chin=.122*bulge(X,Y+.334,.154,.085);
    const brow=.013*bulge(X,Y-.081,.27,.112),eye=.029*bulge(abs(X)-.207,Y+.025,.094,.096);
    depth+=ease(.04,.78,z)*(nose+muzzle+chin+brow+eye)
   }
@@ -414,12 +539,22 @@ function face(cat){
  }`;
  const paint=`uniform float sideK;uniform sampler2D pic;
  vec2 centre(){return mix(vec2(305.,312.),vec2(278.,302.),sideK);}
- vec3 paint(vec2 q){return texture2D(pic,vec2((clamp(q.x,2.,558.)+sideK*560.)/1120.,1.-clamp(q.y,2.,557.)/560.)).rgb;}
+ vec3 paint(vec2 q){
+  vec3 c=texture2D(pic,vec2((clamp(q.x,2.,558.)+sideK*560.)/1120.,1.-clamp(q.y,2.,557.)/560.)).rgb;
+  // Cool the silver guard hairs while preserving the warm iris, nose
+  // and inner ear taken from the portrait.
+  vec2 d=q-centre();
+  float iris=length((abs(d)-vec2(87.,14.))/vec2(53.,45.));
+  float nose=length((d-vec2(0.,92.))/vec2(47.,49.));
+  float fringe=smoothstep(.88,1.3,min(iris,nose))*smoothstep(124.,205.,q.y);
+  float grey=dot(c,vec3(.25,.64,.11));
+  return mix(c,vec3(grey*.969,grey*.973,grey*1.005),.64*fringe*sideK);
+ }
  float sunlight(vec3 n){return smoothstep(-.69,.89,dot(n,normalize(vec3(-.43,.78,.53))));}
  float lightEdge(vec3 n){return pow(max(0.,1.-abs(n.z)),2.27)*smoothstep(-.69,.86,n.y-.23*n.x);}
  vec3 coatLight(vec3 c,vec3 n){
   vec3 tone=mix(vec3(.78,.699,.747),vec3(1.07,1.035,1.),sunlight(n));
-  return c*tone+vec3(.048,.041,.061)*(1.-c)+vec3(.328,.221,.145)*lightEdge(n);
+  return c*tone+vec3(.043,.041,.05)*(1.-c)+mix(vec3(.255,.198,.16),vec3(.15,.15,.18),sideK)*lightEdge(n);
  }`;
  const mat=cat.mask=new T.ShaderMaterial({vertexColors:true,uniforms:{pic,sideK,closed,jaw,look},
  vertexShader:`varying vec3 p,base,N;
@@ -536,7 +671,7 @@ function face(cat){
   float blush=1.-smoothstep(.11,.28,length((p.xy-vec2(s*.33,-.168))*vec2(.77,1.76)));
   c+=vec3(.056,-.017,-.018)*blush*(1.-sideK*.4);
   float mixIn=smoothstep(.036,.297,p.z)*(1.-smoothstep(.356,.46,-p.y));
-  vec3 tone=mix(coat,c*(.917+.115*sunlight(n))+vec3(.26,.169,.105)*lightEdge(n),mixIn);
+  vec3 tone=mix(coat,c*(.931+.10*sunlight(n))+mix(vec3(.22,.165,.13),vec3(.135,.14,.16),sideK)*lightEdge(n),mixIn);
   gl_FragColor=vec4(tone,1.);
  }`});
  const faceMesh=new T.Mesh(skull,mat);
@@ -544,6 +679,7 @@ function face(cat){
   const pose=cat._pose;
   // A small eye lead only when the head has a target. No idle drift.
   look.value.set(5.5*h.rotation.y-2.1*cat.paw,4.6*(pose?.duck||0)+3.4*cat.paw-2.6*cat.lift);
+  look.value.x+=cat.eyeLead||0;
   if(cat.followStar)look.value.add(cat.followStar);
  };
  h.add(faceMesh);cat.ears=[];
@@ -647,8 +783,15 @@ function face(cat){
   let lift=(.036+.049*cheek+.015*nape+.012*tip)*(.67+rand()*.59)*(thin?1.32:1);
   if(y>.42){len*=.82;lift*=.72}
   if(cheek>.12){
-   len*=1+.127*cheek*density;
-   lift*=1+.111*cheek*density
+   len*=1+cheek*(k?.49:.34)*(.63+.55*density);
+   lift*=1+cheek*(k?.50:.32)*(.71+.42*density)
+  }
+  if(z<-.13){
+   // Flatten the roots behind the ear; a few tapered strands may lift
+   // above this arc but the occiput should not look uniformly bristled.
+   const combed=ease(-.13,-.78,z)*ease(.70,.16,y);
+   lift*=1-.49*combed;len*=1-.18*combed;
+   sweep.z-=.19*combed;sweep.y-=.12*combed
   }
   if(y>.72&&abs(x)<.38){lift*=1.04+.62*rand();len*=.65}
   if(chin>0){len*=1-.52*chin;lift*=1-.65*chin}
@@ -701,7 +844,7 @@ function face(cat){
  }`});
  for(const s of [-1,1]){
   const e=group(h,s*.302,.244,-.035);cat.ears.push(e);
-  const coat=k?0x423530:s<0?0xe7a06c:0x8b635b,lining=k?0xead2be:0xffe3cf;
+  const coat=k?0x37343a:s<0?0xe7a879:0x8b7d7d,lining=k?0xe7dede:0xffe8db;
   const H=comb(e,485+s),verts=[],cs=[],idx=[],texels=[],m=20,rows=20;
   function ear(u,t,back=false){
    const w=.251*sqrt(1-t)*(1-.11*t),root=1-ease(.04,.53,t);
@@ -746,7 +889,7 @@ function face(cat){
   }
   for(let j=0;j<137;j++){
    const t=.107+.79*H.rand(),u=(H.rand()<.5?-1:1)*(.78+.22*H.rand());
-   const rim=abs(u)>.91,ht=(.029+.069*H.rand())*(1.04-.79*t);
+   const rim=abs(u)>.91,ht=(.037+(k?.113:.084)*H.rand())*(1.04-.79*t);
    H.add(ear(u,t),V(s*u*.15,0,1).normalize(),V(s*(rim?.29+.23*u:-.85*u+.32),.91-.16*t,.09),
     .0014+.0033*H.rand(),ht,pigment(coat,lining,rim?.31+.38*H.rand():.93),.007,.003*u)
   }
@@ -786,7 +929,7 @@ function dress(cat){
  const bell=cat.bell=group(clapper,0,-.122,.055);
  const brass=0xf2b650,light=0xffe3a4,umber=0x774330,cream=0xfff4dc;
  const sea=0x4ba9af,rose=0xdb5362;
- const cloak=fi===0?(k?0x527f70:0x79a571):fi===14?(k?0x405673:0xd65483):c;
+ const cloak=fi===0?(k?0x516c60:0x76925c):fi===1?(k?0x4d668c:0xde9ba1):fi===2&&!k?0xae6053:fi===14?(k?0x405673:0xd65483):c;
  const trim=[3,5,13].includes(fi)?cream:light;
  const bareBack=fi===0&&!k;
  const color=(tint,shade)=>new T.Color(tint).multiplyScalar(shade);
@@ -797,11 +940,16 @@ function dress(cat){
  const knotShift=V();
  const textile=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,
   uniforms:{knotShift:{value:knotShift}},
-  vertexShader:`varying vec3 rgb,N;uniform vec3 knotShift;void main(){
+  vertexShader:`${trunkBend}
+   varying vec3 rgb,N;uniform vec3 knotShift;void main(){
    rgb=color;N=normalMatrix*normal;
    float front=smoothstep(.671,.917,position.z);
    float gather=front*max(0.,-position.y)*clamp(-knotShift.y*2.6,0.,1.);
    vec3 point=position+knotShift*front+vec3(0.,gather,-gather);
+   #ifdef BEND_MANTLE
+    point=bendBack(point);
+    N=normalMatrix*bendNormal(position,normal);
+   #endif
    gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
   }`,
   fragmentShader:`varying vec3 rgb,N;void main(){
@@ -863,11 +1011,7 @@ function dress(cat){
  // Start at the nape, wrap the ribs, taper before the hind legs. The
  // saddle and its straps meet at the same points on all fifteen mantles.
  function mantle(u,t){
-  const p=(2*u-1)*(1.52+.15*t+.21*sin(P*t)),side=sin(p),q=cos(p);
-  const wave=cos(11*p),fold=.013*t*wave;
-  const width=(k?.512:.492)*(.914+.11*sin(P*t)-.057*t*t)+fold;
-  const x=width*side,y=.135*(1-t)**2-.032*t+(.451+.028*sin(P*t)-.049*t*t+fold)*q;
-  const z=.526-.129*side*side-t*(1.020-.19*side*side)-.039*t*t*wave;
+  const [x,y,z,p]=mantlePoint(k,fi,u,t),wave=cos(11*p);
   const edge=.16*(1-t)+.066*wave;
   const shade=fi===0?pigment(cloak,k?0x8bb48b:0xc5ce72,.49*t*t):pigment(cloak,cream,.10*t);
   const pattern=(t>.78&&t<.93)?.16*(.5+.5*cos(22*p+TAU*t)):0;
@@ -876,7 +1020,45 @@ function dress(cat){
  cloth(b,68,19,mantle);
  seam(b,trim,.014,66,u=>mantle(u,.995));
  seam(b,trim,.005,60,u=>mantle(u,.907));
+ // Embroidery follows the curved cloth on each flank. The warp and weft
+ // stay registered when the saddle rocks. Repeated stitches are large
+ // enough to survive the map's reduced-detail silhouette.
+ function embroider(s){
+  const thread=pigment(trim,cloak,.24),pale=pigment(trim,cream,.42);
+  function stitch(points,col=thread,r=.0052){
+   const coords=points.map(([x,y])=>{
+    const u=.5+s*(.34+.119*y),t=.60+.256*x;
+    const [px,py,pz]=mantle(u,t);
+    return V(px+s*.006,py+.005,pz)
+   });
+   const curve=new T.CatmullRomCurve3(coords);
+   shape(b,new T.TubeGeometry(curve,Math.max(6,coords.length*2),r,4,false),col,0,0,0)
+  }
+  if([0,1,2,7,12].includes(fi)){
+   // A laurel branch, plum blossom, bamboo, kite or plum-post sprig.
+   stitch([[-.88,-.65],[-.28,-.41],[.22,-.06],[.62,.47],[.79,.81]]);
+   for(const [j,h] of [[-.49,-.48],[.07,-.17],[.49,.31]]){
+    const leaf=fi===2?.23:.36;
+    stitch([[j,h],[j-.19,h+.29],[j-.15,h+.58],[j+.018,h+.31],[j,h]]);
+    stitch([[j,h],[j+leaf*.47,h-.25],[j+leaf,h-.30],[j+leaf*.65,h-.06],[j,h]],pale,.0046)
+   }
+  }else if([3,5,8,10,13].includes(fi)){
+   // Three nested arcs read as kitchen steam, festival or sea waves.
+   for(const [offset,size] of [[-.47,.66],[.24,.65],[.51,.26]]){
+    const arc=[[-1,0],[-.75,.60],[-.21,.86],[.28,.52],[.27,.18],[-.07,.10]];
+    stitch(arc.map(([x,y])=>[offset+size*x,-.45+size*y]),pale);
+    stitch(arc.slice(0,4).map(([x,y])=>[offset+size*x,-.65+size*y]),thread,.004)
+   }
+  }else{
+   // Overlapping lozenges suit the library, station, rigging and crowns.
+   for(const x of [-.47,.22]){
+    stitch([[x-.37,0],[x,-.56],[x+.37,0],[x,.56],[x-.37,0]],pale);
+    stitch([[x-.18,0],[x,-.23],[x+.18,0],[x,.23],[x-.18,0]],thread,.0042)
+   }
+  }
+ }
  for(const s of sides){
+  embroider(s);
   const start=mantle(s<0?0:1,0).slice(0,3);
   seam(b,trim,.011,18,t=>mantle(s<0?0:1,t));
   const scarf=fi===4||fi===11,col=scarf&&fi===4?(k?0x5485ae:0xd3656c):cloak;
@@ -1025,8 +1207,8 @@ function dress(cat){
  function headband(col,border){
   function wrap(u,t){
    const p=TAU*u,y=.201+.093*cos(p)+.086*(t-.5)+.018*sin(3*p);
-   const r=sqrt(1-(y/.474)**2);
-   return [.584*r*sin(p),y,.537*r*cos(p),color(col,.95+.06*sin(8*t))]
+   const r=sqrt(1-(y/.474)**2),back=ease(-.05,-.72,cos(p));
+   return [.584*r*sin(p),y,.537*r*cos(p)*(1-.225*back),color(col,.95+.06*sin(8*t))]
   }
   cloth(h,52,6,wrap);
   for(const t of [.12,.88])seam(h,border,.007,44,u=>wrap(u,t))
@@ -1088,7 +1270,7 @@ function dress(cat){
     ball(rim,0xcef6ff,-.038,.04,.11,.055,.015,.006).rotation.z=.61;
     bead(rim,iv,.036,-.023,.111,.012);
     for(const d of sides)bead(rim,light,d*.123,0,.096,.011);
-    line(h,0x704632,.025,[s*.208,.34,.337],[s*.37,.244,.335],[s*.54,.139,.134],[s*.55,.104,-.114],[s*.345,.158,-.372],[0,.173,-.465])
+    line(h,0x704632,.025,[s*.208,.34,.337],[s*.37,.244,.335],[s*.54,.139,.134],[s*.55,.104,-.114],[s*.345,.158,-.316],[0,.173,-.378])
    }else{
     const rim=group(h,s*.212,-.033,.549);
     rim.rotation.y=s*.355;
@@ -1162,19 +1344,19 @@ function dress(cat){
    line(b,leather,.017,[.302*s,.417,-.146],[s*.339,.401,-.121],[s*.375,.349,-.054])
   }
  }
- function bag(col){
+ function bag(col,parent=a){
   const shade=fi===0?0x96512e:pigment(col,umber,.42);
-  panel(a,leather,0,.201,-.011,.581,.352,.315,.081);
-  panel(a,col,0,.207,-.026,.591,.300,.302,.072);
-  panel(a,shade,0,.269,-.036,.602,.221,.312,.073);
-  line(a,0xe6b279,.006,[-.255,.234,-.184],[-.195,.198,-.192],[0,.189,-.194],[.195,.198,-.192],[.255,.234,-.184]);
-  line(a,leather,.018,[-.123,.365,.019],[-.095,.425,.025],[.095,.425,.025],[.123,.365,.019]);
+  panel(parent,leather,0,.201,-.011,.581,.352,.315,.081);
+  panel(parent,col,0,.207,-.026,.591,.300,.302,.072);
+  panel(parent,shade,0,.269,-.036,.602,.221,.312,.073);
+  line(parent,0xe6b279,.006,[-.255,.234,-.184],[-.195,.198,-.192],[0,.189,-.194],[.195,.198,-.192],[.255,.234,-.184]);
+  line(parent,leather,.018,[-.123,.365,.019],[-.095,.425,.025],[.095,.425,.025],[.123,.365,.019]);
   for(const s of sides){
-   panel(a,leather,.189*s,.233,-.023,.051,.313,.358,.023);
-   panel(a,brass,.189*s,.174,-.206,.073,.072,.02,.009);
-   box(a,umber,.189*s,.174,-.219,.043,.045,.012);
-   bead(a,light,.189*s,.168,-.23,.011);
-   const patch=group(a,.3*s,.24,-.034);patch.rotation.y=s*P/2;
+   panel(parent,leather,.189*s,.233,-.023,.051,.313,.358,.023);
+   panel(parent,brass,.189*s,.174,-.206,.073,.072,.02,.009);
+   box(parent,umber,.189*s,.174,-.219,.043,.045,.012);
+   bead(parent,light,.189*s,.168,-.23,.011);
+   const patch=group(parent,.3*s,.24,-.034);patch.rotation.y=s*P/2;
    ring(patch,0xf2bd78,0,0,.006,.067,.007);
    blossom(patch,0,0,.013,.047,cream,5)
   }
@@ -1291,9 +1473,16 @@ function dress(cat){
   case 0:
    hairpin(cream,k?'leaf':'daisy');
    if(k){
-    bag(0xe79b48);
-    line(a,leather,.018,[-.039,.332,-.176],[.006,.293,-.282],[.051,.317,-.178]);
-    const nut=group(a,0,.177,-.228);
+    const satchel=group(a,.447,-.28,-.062);
+    satchel.rotation.set(-.055,-P*.48,.075);
+    satchel.scale.setScalar(.89);
+    for(const z of [-.18,.072]){
+     line(a,leather,.026,[.09,.075,z],[.27,.047,z],[.393,-.027,z],[.462,-.061,z]);
+     line(a,brass,.004,[.09,.098,z],[.27,.074,z],[.40,-.005,z],[.475,-.044,z])
+    }
+    bag(0xba8052,satchel);
+    line(satchel,leather,.018,[-.039,.332,-.176],[.006,.293,-.282],[.051,.317,-.178]);
+    const nut=group(satchel,0,.177,-.228);
     nut.rotation.z=-.14;
     ball(nut,0xe6a247,0,-.004,-.04,.106,.116,.084,18);
     ball(nut,0x8b4f2b,0,.071,-.037,.119,.063,.098,18);
@@ -1444,6 +1633,10 @@ function dress(cat){
   }
  }
  finish(b,'mantle and saddle');finish(h,'headwear');finish(a,'back gear');
+ const saddleFabric=textile.clone();
+ saddleFabric.defines={BEND_MANTLE:1};
+ saddleFabric.uniforms={knotShift:textile.uniforms.knotShift,spine:cat.spineUniform};
+ b.children[0].material=saddleFabric;
  if(hanging){finish(hanging,'paper lantern');a.add(hanging)}
  // Drive secondary motion from actual movement. At rest there is no clock
  // or breathing loop. The pin, saddle, knot and bell share the rig frame.
@@ -1507,10 +1700,12 @@ function plumeMaterial(){
     vec3 n=normalize(N);
     float sun=smoothstep(-.7,.91,dot(n,normalize(vec3(-.42,.78,.56))));
     float rim=pow(1.-abs(n.z),2.66)*smoothstep(-.6,.89,n.y-.18*n.x);
-    vec3 shade=mix(vec3(.76,.69,.74),vec3(1.085,1.045,.99),sun);
+    float pale=smoothstep(.28,.80,max(paint.r,max(paint.g,paint.b)));
+    vec3 shade=mix(vec3(.76,.76,.80),vec3(1.05,1.04,1.035),sun);
     vec3 coat=paint*shade+vec3(.036,.035,.05)*(1.-paint);
     float sheen=.021*wave+.021*strand+.023*sun;
-    coat+=vec3(1.,.8,.66)*sheen+vec3(.36,.237,.148)*rim;
+    coat+=mix(vec3(.90,.95,1.),vec3(1.,.91,.81),pale)*sheen
+      +mix(vec3(.14,.15,.17),vec3(.25,.196,.153),pale)*rim;
     coat-=.59*max(coat-vec3(.904,.85,.81),vec3(0.));
     gl_FragColor=vec4(coat,1.);
    }`})
@@ -1626,14 +1821,23 @@ function tailAndPaws(cat){
  // Taper the root and end of the plume independently. Calico colouring
  // sweeps into the pale tip. The tabby's tail has no bright transverse rings.
  const plume=makeSkin(body,34,22,t=>{
-  const root=.124+.026*ease(.01,.38,t),puff=(k?.066:.052)*sin(P*t*.94)**.83;
-  return (root+puff)*(1-(k?.17:.12)*ease(.5,1,t))*sqrt(max(0,1-max(0,(t-.79)/.21)**2))
+  // Spread the long guard hairs behind the narrow tail base. The fullest
+  // part sits past the midpoint and curls into a soft, feathered tip.
+  const shaft=k?.096:.104;
+  const fan=ease(0,.38,t)*(.64+.36*ease(.18,.68,t));
+  const tip=sqrt(max(0,1-max(0,(t-.70)/.30)**2));
+  const taper=1-.25*ease(.58,1,t);
+  return (shaft+(k?.243:.172)*fan)*taper*tip
  },(t,a)=>{
   const wave=sin(3*a-3.9*t+.69*cos(9*t+2*a)),grain=.5+.5*sin(11*a-7*t+wave);
-  if(k)return pigment(0x30262e,0x946c56,.25+.129*wave+.121*grain+.085*cos(5*a+8*t)+.09*t);
-  const warm=pigment(0xe49761,0x88655d,ease(.035,.415,t-.081*wave-.059*grain));
-  return warm.lerp(new T.Color(0xffefd9),ease(.52,.882,t-.115*wave+.081*grain))
+  if(k)return pigment(0x222128,0x65626a,.18+.15*wave+.15*grain+.064*cos(5*a+8*t)+.07*t);
+  const band=t-.081*wave-.059*grain;
+  const cream=pigment(0xe6d8cd,0xfff5e7,.51+.31*grain);
+  const apricot=pigment(0xd99b70,0xf3bb84,.40+.38*grain);
+  return cream.clone().lerp(apricot,ease(.025,.22,band)).lerp(pigment(0x817b81,0xad9c99,grain),ease(.30,.49,band))
+   .lerp(cream,ease(.46,.68,t-.08*wave+.04*grain))
  },true,true,null,cat.mapRanges);
+ plume.m.name='tail plume';
  const mx=new T.Matrix4(),legDir=V(),axis=V(),cross=V();
  // Average adjacent bone directions at joints so Koko's broad feathering
  // bends continuously around the spine, including the curled tip.
@@ -1666,23 +1870,23 @@ function tailAndPaws(cat){
  };
  cat.legs=[];
  for(let s of [-1,1])for(let front of [0,1]){
-  const foot=group(root), toe=k?0x382c31:0xfff2e5;
+  const foot=group(root), toe=k?0x323039:0xfff4ea;
   ball(foot,toe,0,.004,.021,.137,.118,.162,20);
   const fluff=plumeBuilder(foot,front?61:718);
   for(let i=0;i<194;i++){
    const a=fluff.rand()*TAU,y=.85*fluff.rand(),r=sqrt(1-y*y),x=cos(a)*r,z=sin(a)*r;
    const n=V(x,y,z);
-   fluff.add(V(.137*x,.004+.119*y,.021+.163*z),n,V(x*.27,-.59,.32+z*.41),.007+.009*fluff.rand(),.04+.035*fluff.rand(),pigment(toe,k?0x55403c:0xfff4e5,.2+fluff.rand()*.61),.008)
+   fluff.add(V(.137*x,.004+.119*y,.021+.163*z),n,V(x*.27,-.59,.32+z*.41),.007+.009*fluff.rand(),.04+.035*fluff.rand(),pigment(toe,k?0x514e57:0xfff7ee,.2+fluff.rand()*.61),.008)
   }
   const tufts=fluff.finish();
   if(cat.mapRanges)tufts.geometry.userData.mapIndices=mapLocks(tufts.geometry);
   // Four rounded toes on a shallow arc. A raised paw reveals a soft
   // three-lobed metacarpal pad, tucked behind four individual toe beans.
-  const pad=k?0x9a5c5d:0xf88f94;
+  const pad=k?0x774f60:0xf49a9b;
   for(const i of [-1.5,-.5,.5,1.5]){
    const m=abs(i)-.5, x=i*.058, z=.144-.032*m;
-   ball(foot,k?0x433336:0xffecdc,x,-.04,z,.055,.069,.072).rotation.y=i*.13;
-   ball(foot,k?0xaa6363:0xff9c9a,x,-.096,z,.024,.019,.033).rotation.y=i*.18
+   ball(foot,k?0x3c3842:0xffefe5,x,-.04,z,.055,.069,.072).rotation.y=i*.13;
+   ball(foot,k?0x896377:0xffaaa6,x,-.096,z,.024,.019,.033).rotation.y=i*.18
   }
   ball(foot,pad,0,-.102,.029,.059,.017,.05);
   for(const i of [-1,1])ball(foot,pad,.044*i,-.099,.01,.035,.017,.033);
@@ -1691,21 +1895,44 @@ function tailAndPaws(cat){
   const skin=makeSkin(root,17,18,t=>{
     let w=mix(front?.165:.226,.109,smooth(t))+.013*sin(t*4);
     return w*sqrt(1-ease(.93,1,t)*.67)*sqrt(ease(-.069,.147,t))
-   },(t,a)=>k?pigment(0x2f252c,0x96735e,(.45+.29*sin(19*t+.76*cos(3*a))+.09*cos(a))*(1-.67*t)):
-     pigment(0xffefdf,front?0xffe1c6:0xf4d4bc,(1-t)*(.5+.4*cos(a))),false,false,{k,s,front,flow},cat.mapRanges);
+   },(t,a)=>{
+    if(!k)return pigment(0xfff7ee,0xebdcd0,(1-t)*(.46+.31*cos(a)));
+    const ring=ease(-.65,.69,sin(TAU*(3.25*t+.045*cos(2*a)+.06*s)));
+    const sleeve=ease(.035,.21,t)*(1-ease(.76,.97,t));
+    return pigment(0x302e35,0x959198,.17+.71*ring*sleeve+.06*cos(a))
+   },false,false,{k,s,front,flow},cat.mapRanges);
   cat.legs.push({s,front,foot,skin,flow})
  }
+ cat.flexTrunk=function(travel,arch){
+  this.spineUniform.value.set(travel,arch);
+  // Sample the same deformation as the hide at the tail base and at
+  // the supporting saddle. The bag is rigid against its moving saddle.
+  this.tail[0].position.set(0,.068-.033*arch,-.786+.995*travel);
+  this.pack.position.set(0,.437+.904*arch,-.146+.449*travel)
+ };
+ // Front limbs articulate at the elbow and carpus. On each hind leg
+ // the knee points forward and the elevated hock points back. The
+ // four landmarks drive one continuous, rounded taper down to the paw.
+ const joint=V(),legPoint=V(),nextPoint=V();
+ const legCurve=new T.CatmullRomCurve3([V(),V(),joint,V()],false,'centripetal');
  cat.poseLeg=function(l,h,m,f){
   const rings=l.skin.frames,len=rings.length;
-  const dg=1.51,ctrl=V().copy(m).multiplyScalar(dg).addScaledVector(h,(1-dg)*.5).addScaledVector(f,(1-dg)*.5);
-  const p=V();
+  const span=Math.max(.045,h.distanceTo(f));
+  const fold=clamp((.76-span)/.50);
+  const toeOff=l._sole?.swing?Math.max(0,l._sole.h)/.30:0;
+  joint.copy(f).lerp(h,l.front?.158:.294);
+  joint.z-=(l.front?.024+.051*fold:.126+.078*fold)*(1-.24*toeOff);
+  joint.y+=l.front?.014:.048+.018*fold;
+  legCurve.points[0]=h;legCurve.points[1]=m;legCurve.points[3]=f;
+  legCurve.getPoint(0,legPoint);
   for(let i=0;i<len;i++){
-   const t=i/(len-1),u=1-t,a=u*u,b=2*t*u,c=t*t;
-   // Use the elbow as a guide so the contour stays round on a folded leg.
-   p.set(h.x*a+ctrl.x*b+f.x*c,h.y*a+ctrl.y*b+f.y*c,h.z*a+ctrl.z*b+f.z*c);
-   legDir.copy(ctrl).sub(h).multiplyScalar(u).addScaledVector(axis.copy(f).sub(ctrl),t).normalize();
+   const t=(i+1)/(len-1);
+   if(i+1<len){
+    legCurve.getPoint(t,nextPoint);legDir.copy(nextPoint).sub(legPoint).normalize()
+   }
    axis.set(1,0,0);cross.crossVectors(axis,legDir).normalize();axis.crossVectors(legDir,cross).normalize();
-   rings[i].makeBasis(axis,legDir,cross).setPosition(p)
+   rings[i].makeBasis(axis,legDir,cross).setPosition(legPoint);
+   legPoint.copy(nextPoint)
   }
   l.skin.update()
  }
@@ -1731,6 +1958,7 @@ class Cat{
  }
  step(dt,dist=0,turn=0,delta=null){
   window.stepCatMotion.call(this,dt,dist,turn,delta);
+  this.updateNeck();
   this.followCoat(dt,dist,turn,delta);
   const vocal=window.Sfx?.jaw?.(this);
   // The playback clock may lead a slow-motion pose. Do not resume

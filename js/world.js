@@ -225,7 +225,11 @@ function build(fi,isDone,outfit=fi){
  // 猫
   cats=['michi','koko'].map((n,i)=>{
  const rig=new Cats.Cat(n,outfit,{mapLOD:true}),m=rig.root,sc=i?1.06:1.017;root.add(m);m.scale.setScalar(sc);
- return {rig,m,sc,n,sh:shadow(0,0,2.28),x:0,z:0,yaw:i?.65:.43,rest:0}
+ const contacts=new T.InstancedMesh(new T.PlaneGeometry(.48,.56),
+   new T.MeshBasicMaterial({map:tex.shadow,transparent:true,opacity:.83,depthWrite:false}),4);
+ contacts.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ contacts.frustumCulled=false;contacts.renderOrder=2;root.add(contacts);
+ return {rig,m,sc,n,contacts,sh:shadow(0,0,2.28),x:0,z:0,yaw:i?.65:.43,rest:0}
  });
 if(lead==='koko')cats.reverse();
 }
@@ -379,6 +383,7 @@ function settlePair(side){
 // through a standing 180° turn. At rest there's no automatic swivel to camera.
 function steer(c,dt,bearing,look=bearing,resting=false){
  const err=signedAngle(bearing-c.yaw);
+ c.rig.lookAhead=cl(signedAngle(look-c.yaw),-.74,.74);
  // A seated cat gathers its back paws before a first step or a turn.
  c.rig.rising=c.rig.sit>.025&&(!resting||Math.abs(err)>.07);
  if(c.rig.rising){
@@ -408,12 +413,31 @@ function stride(c,dt,v,left,err){
  if(Math.abs(err)>.43)return 0;
  return Math.min(left,(old+c.pace)*.5*dt)
 }
+const pawMark=new T.Object3D();
+function pawShadows(c){
+ if(!c.contacts)return;
+ const ct=Math.cos(c.yaw),st=Math.sin(c.yaw);
+ let count=0;
+ for(const leg of c.rig.legs){
+  const p=leg.foot.position;
+  const contact=cl(1-(p.y-.115)/.21,0,1);
+  if(contact<=0)continue;
+  const sole=.021; // Local centre of the paw pad ahead of the leg joint.
+  const x=p.x+Math.sin(leg.foot.rotation.y)*sole,z=p.z+Math.cos(leg.foot.rotation.y)*sole;
+  pawMark.position.set(c.x+(ct*x+st*z)*c.sc,.039,c.z+(ct*z-st*x)*c.sc);
+  pawMark.rotation.set(-Math.PI/2,0,-c.yaw-leg.foot.rotation.y);
+  pawMark.scale.setScalar(c.sc*Math.sqrt(contact));
+  pawMark.updateMatrix();c.contacts.setMatrixAt(count++,pawMark.matrix)
+ }
+ c.contacts.count=count;c.contacts.instanceMatrix.needsUpdate=true
+}
 function pose(c,dt,ox,oz,turn){
  const dx=c.x-ox,dz=c.z-oz,d=Math.hypot(dx,dz);
  c.rest=d>.00001?0:c.rest+dt;
  c.m.rotation.y=c.yaw;c.m.position.set(c.x,.018,c.z);
  c.rig.greeting=pl.greeting;
  c.rig.step(dt,d/c.sc,turn,{x:dx/c.sc,z:dz/c.sc,yaw:c.yaw});
+ pawShadows(c);
  window.Sfx?.track(c.rig,dt);
  const height=cl(c.rig.lift||0,0,1.8),size=1-.24*height;
  c.sh.scale.set(size,1.33*size,1);c.sh.material.opacity=1-.32*height;
@@ -926,7 +950,7 @@ const World=window.World={
    for(const obj of objs)if(!obj.done&&isDone(obj.id))World.mark(obj.id);
   }else{
    if(root){
-    prints?.dispose();cats.forEach(c=>c.rig.dispose());
+    prints?.dispose();cats.forEach(c=>{c.contacts?.dispose();c.rig.dispose()});
     for(const o of objs){o.guard?.dispose();o.courier?.dispose()}
     scene.remove(root);
     const shared=new Set(Object.values(tex));
