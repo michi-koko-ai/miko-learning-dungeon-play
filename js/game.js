@@ -370,9 +370,26 @@ function dock(){
  else{$('.toward',d).onclick=()=>{if(place||n.t==='stairs')act(n);else onward()};if(near&&!place)$('.nearby',d).onclick=()=>act(near)}
 }
 
+// History navigation can discard the whole layer without a close button
+// or another keypress. Keep only the visible sheet's handler reachable.
+const sheetKeys=new WeakMap();
+addEventListener('keydown',e=>sheetKeys.get(layer.lastElementChild)?.(e));
 function sheet(name,html,foot){const w=document.createElement('div');w.className='sheet';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label',name);w.innerHTML=`<div tabindex="-1"><div class="hd"><span>${esc(name)}</span>${Sfx.button()}<button class="ib" aria-label="关上">${icon('x')}</button></div><div class="bd">${html}</div><div class="ft"></div></div>`;
- const back=document.activeElement;const close=()=>{Sfx.stop();removeEventListener('keydown',key);w.remove();wbusy=false;dock();if(back&&back.isConnected)back.focus({preventScroll:true})},key=e=>{if(!w.isConnected){removeEventListener('keydown',key);return}if(e.key==='Escape')close();if(e.key==='Tab'){const a=$$('button:not(:disabled),a,input:not(:disabled),textarea,summary',w).filter(x=>x.offsetParent);if(!a.length)return;const i=a.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();a[a.length-1].focus()}else if(!e.shiftKey&&i===a.length-1){e.preventDefault();a[0].focus()}}};
- addEventListener('keydown',key);w.onclick=e=>{if(e.target===w)close()};$('.ib',w).onclick=close;(foot||[]).forEach(([t,f,alt])=>{const b=document.createElement('button');b.className='btn '+(alt?'alt':'');b.textContent=t;b.onclick=()=>{close();f&&f()};$('.ft',w).append(b)});
+ const back=document.activeElement;
+ const close=()=>{
+  Sfx.stop();w.remove();wbusy=false;dock();
+  if(back?.isConnected)back.focus({preventScroll:true})
+ };
+ sheetKeys.set(w,e=>{
+  if(e.key==='Escape')close();
+  if(e.key!=='Tab')return;
+  const a=$$('button:not(:disabled),a,input:not(:disabled),textarea,summary',w).filter(x=>x.offsetParent);
+  if(!a.length)return;
+  const i=a.indexOf(document.activeElement);
+  if(e.shiftKey&&i<=0){e.preventDefault();a[a.length-1].focus()}
+  else if(!e.shiftKey&&i===a.length-1){e.preventDefault();a[0].focus()}
+ });
+ w.onclick=e=>{if(e.target===w)close()};$('.ib',w).onclick=close;(foot||[]).forEach(([t,f,alt])=>{const b=document.createElement('button');b.className='btn '+(alt?'alt':'');b.textContent=t;b.onclick=()=>{close();f&&f()};$('.ft',w).append(b)});
  layer.append(w);wbusy=true;w.firstChild.focus({preventScroll:true});return{w,close,bd:$('.bd',w),ft:$('.ft',w)}}
 function onward(){const n=nextO();if(n)rooms.goTo(n.id,()=>act(n))}
 function act(o){if(wbusy||!cur)return;const f=cur;if(o.t!=="foe")rooms.act(o.t==="trial"?"sniff":"focus");
