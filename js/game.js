@@ -307,17 +307,17 @@ function collectFish(o){
 // The device may evict a context long after WebGL passed the welcome check.
 // Keep the current sheet/battle alive and never save this as a user preference.
 let fieldLost=false,pendingStone=null;
-$('#gl').addEventListener('webglcontextlost',event=>{
+function onFieldLost(event){
  event.preventDefault();fieldLost=true;
  if(!cur||rooms!==World||playEl.hidden)return;
  readyToWalk=false;rooms.stop();
  playView(cur,pendingStone,true);
  if(!wbusy)toast('3D 暂时中断，先跟着插画路线走。')
-});
-$('#gl').addEventListener('webglcontextrestored',()=>{
+}
+function onFieldRestored(){
  fieldLost=false;
  if(cur&&rooms===pocket&&!wbusy&&!Footpath.quick)toast('3D 已恢复，可以切回漫游了。')
-});
+}
 function changePath(quick){
  if(!cur||wbusy)return;
  if(!quick&&fieldLost){toast('3D 画面还在恢复，先跟着爪印走吧。');return}
@@ -399,22 +399,33 @@ function act(o){if(wbusy||!cur)return;const f=cur;if(o.t!=="foe")rooms.act(o.t==
  }
  if(o.t==='foe'){wbusy=true;rooms.stop();battle(f,won=>{if(cur!==f)return;if(won){rooms.mark('foe');nearO=null}wbusy=false;rooms.start();hud();dock()})}
  if(o.t==='stairs')location.hash=f.i<14?'#play-'+F[f.i+1].id:'#map'}
-async function playView(f,resumeStone=null,keepOverlay=false){
+async function playView(f,resumeStone=null,keepOverlay=false,paperOnly=false){
  cur=f;nearO=null;pendingStone=resumeStone;
  if(!keepOverlay){seenIds=new Set;wbusy=false}
  readyToWalk=false;$('#dock').removeAttribute('data-key');$('#dock').innerHTML='<div class="preparing">正在点起路灯…</div>';
- rooms=fieldLost||Footpath.quick||!Footpath.canDraw()?pocket:World;
- if(!rooms.ok&&!rooms.init($('#gl'),{routeChanged:dock,busy:()=>wbusy,near:o=>{nearO=o;dock()},act,map:()=>World.minimap($('#mini')),fish:collectFish})){Footpath.unavailable();rooms=pocket}
+ rooms=fieldLost||Footpath.quick||paperOnly?pocket:World;
+ if(!rooms.ok){
+  const canvas=$('#gl');
+  if(rooms.init(canvas,{routeChanged:dock,busy:()=>wbusy,near:o=>{nearO=o;dock()},act,map:()=>World.minimap($('#mini')),fish:collectFish})){
+   canvas.addEventListener('webglcontextlost',onFieldLost);
+   canvas.addEventListener('webglcontextrestored',onFieldRestored)
+  }else{
+   // A constructor may have failed after acquiring a context. Retire
+   // that canvas and its listeners, so a later visit gets a fresh one.
+   canvas.replaceWith(canvas.cloneNode(false));
+   paperOnly=true;rooms=pocket
+  }
+ }
  playEl.classList.toggle('quick',rooms===pocket);
  $('#strip').hidden=rooms!==pocket;
  if(rooms!==pocket)$('#strip').replaceChildren();
  app.innerHTML='';playEl.hidden=false;document.body.style.overflow='hidden';hud();const current=rooms;
  let ok;
- try{ok=await current.load(f.i,k=>isDone(k,f),{speed:fx('speed')||1,lead:st.lead,outfit:attire(f.i),resume:returnFloor===f.id})}
+ try{ok=await current.load(f.i,k=>isDone(k,f),{speed:fx('speed')||1,lead:st.lead,outfit:attire(f.i),resume:returnFloor===f.id,paperOnly})}
  catch(err){
   if(current===pocket)throw err;
   if(cur!==f||rooms!==current)return;
-  console.warn('场景未能载入，改用插画路线图',err);Footpath.unavailable();current.stop();return playView(f,resumeStone)
+  console.warn('场景未能载入，改用插画路线图',err);current.stop();return playView(f,resumeStone,keepOverlay,true)
  }
  if(!ok||cur!==f||rooms!==current)return;
  pendingStone=null;readyToWalk=true;current.start();dock();if(!keepOverlay)current.call('hello');
@@ -683,7 +694,17 @@ function paintbook(panel,start){
  }
  draw()
 }
+let closeStudio=null;
 function wardrobe(f){
+ // Back/forward and deep links within the open studio should cost the
+ // same as a change from the picker. Keep the canvas, pose and view.
+ const menu=closeStudio&&$('.mikoWard .wardPicker select');
+ if(menu){
+  if(menu.selectedIndex!==f.i){
+   menu.selectedIndex=f.i;menu.dispatchEvent(new Event('change'))
+  }
+  return
+ }
  app.innerHTML=nav('wardrobe')+`<main class="wrap mikoWard"><div class="wardTop"><h1>双猫衣橱</h1><button class="folio-open" type="button">旅装绘卷</button><a class="btn" id="depart" href="#play-${f.id}">进入第${NUM[f.i]}层</a></div>
  <div class="wardPanel"><div class="wardPicker"><select aria-label="选择楼层"></select><button class="btn alt pause">暂停</button></div>
  <div class="reel"><div class="chooseCat" role="group" aria-label="选择猫咪"></div><div class="playtools"></div></div>
@@ -705,10 +726,10 @@ function wardrobe(f){
  const panel=$('.mikoWard');
  $('.folio-open',panel).onclick=()=>paintbook(panel,$('select',panel).selectedIndex);
  let live=false;
- if(Footpath.canDraw()){
-  try{window.catStudio(panel,f.i,update);live=true}
-  catch(err){console.warn('试衣间改用插画模式',err)}
- }
+ try{
+  const release=window.catStudio(panel,f.i,update);
+  live=release!==false;closeStudio=release||null
+ }catch(err){console.warn('试衣间改用插画模式',err)}
  if(!live)Footpath.dresser(panel,f.i,update);
  CatCinema.install(panel,!live)
 }
@@ -905,6 +926,8 @@ function expressView(){
 
 function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|guide|lab)-(f\d+)$/),f=m&&F.find(x=>x.id===m[2]);
  if(CH.some(c=>c.id===h))return;
+ const dressing=h==='wardrobe'||(f&&m[1]==='wardrobe');
+ if(!dressing){closeStudio?.();closeStudio=null}
  Sfx.stop();clearTimeout(tt);$('#toast').classList.remove('on');layer.innerHTML='';leave();document.body.style.overflow='';if(f)picked=f.i;
  if(f)visited=true;
  const revisit=h.match(/^revisit(-b)?(?:-f([1-9]|1[0-5])|(-summary))?$/);
@@ -962,6 +985,6 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
  }else if(floor){
   picked=floor.i;
   if(page[1]==='lens')Study.lens(picked,+(page[3]||1)-1);else Study.timeline(picked+1)
- }else if(h==='journey')Study.journey();else if(h==='bench')Study.bench();else if(h==='express')expressView();else if(h==='history')Study.timeline();else if(f&&m[1]==='lab')fieldLab(f);else if(h==='guide'||(f&&m[1]==='guide'))fieldGuide(f||F[picked??nextFloor()]);else if(h==='wardrobe'||(f&&m[1]==='wardrobe'))wardrobe(f||F[picked??nextFloor()]);else if(f)lessonView(f);else if(h==='book')bookView();else if(h==='bag')bagView();else mapView();scrollTo({top:0,behavior:'instant'});if(!f&&h==='map')$('#guide').scrollIntoView({behavior:'instant'});visited=true}
+ }else if(h==='journey')Study.journey();else if(h==='bench')Study.bench();else if(h==='express')expressView();else if(h==='history')Study.timeline();else if(f&&m[1]==='lab')fieldLab(f);else if(h==='guide'||(f&&m[1]==='guide'))fieldGuide(f||F[picked??nextFloor()]);else if(dressing)wardrobe(f||F[picked??nextFloor()]);else if(f)lessonView(f);else if(h==='book')bookView();else if(h==='bag')bagView();else mapView();scrollTo({top:0,behavior:'instant'});if(!f&&h==='map')$('#guide').scrollIntoView({behavior:'instant'});visited=true}
 addEventListener('hashchange',route);route();
 }

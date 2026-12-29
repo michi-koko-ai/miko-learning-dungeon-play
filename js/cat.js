@@ -2002,8 +2002,8 @@ function paintedPortrait(m){
 function renderer(){
  if(portraitsLost||gl?.getContext?.()?.isContextLost())return null;
  if(gl!==undefined)return gl;
- if(window.Footpath&&!Footpath.canDraw())return gl=null;
- try{gl=new T.WebGLRenderer({alpha:true,antialias:true});gl.outputColorSpace=T.LinearSRGBColorSpace;scene=new T.Scene();
+ try{gl=Footpath.renderer({alpha:true});if(!gl)return null;
+ gl.outputColorSpace=T.LinearSRGBColorSpace;scene=new T.Scene();
  camera=new T.OrthographicCamera(-1.85,1.85,1.85,-1.85,.1,30);camera.position.set(0,3.18,9);camera.lookAt(0,1.24,0);
  gl.domElement?.addEventListener?.('webglcontextlost',event=>{
   event.preventDefault();portraitsLost=true;
@@ -2088,6 +2088,9 @@ function install(){
   for(let [el,m] of live)if(!el.isConnected){
    io.unobserve(el);m.c?.dispose();m.guard?.dispose();el.cue=null;live.delete(el)
   }
+  // Keep refusals local to this set of actors. A new room may have a
+  // free slot again. Never reattempt a failed allocation on every tick.
+  if(!live.size&&gl===null)gl=undefined;
   document.querySelectorAll('canvas[data-cat],canvas[data-guardian]').forEach(el=>{
    if(live.has(el))return;
    let m={el,on:false,from:reduced?0:+el.dataset.from||0,wait:reduced?0:+el.dataset.wait||0};
@@ -2116,7 +2119,10 @@ if(document.getElementById('gl'))install();
 return {Cat,WEAR,portraits,ready:Promise.resolve(),_live:live}})();
 window.catStudio=function studio(root,initial=0,go=null){
  const $=s=>root.querySelector(s),view=$('canvas'),floor=$('select'),tools=$('.verbs'),detail=$('.detail'),pause=$('.pause'),T=window.THREE;
- const r=new T.WebGLRenderer({canvas:view,alpha:true,antialias:true});r.outputColorSpace=T.LinearSRGBColorSpace;
+ const r=Footpath.renderer({canvas:view,alpha:true});
+ if(!r)return false;
+ let closed=false,frame=0;
+ r.outputColorSpace=T.LinearSRGBColorSpace;
  r.setPixelRatio(Math.min(2,devicePixelRatio||1));
  const scene=new T.Scene,cam=new T.OrthographicCamera(-3.2,3.2,1.94,-1.94,.1,36);
  const G=new T.Group;scene.add(G);
@@ -2316,11 +2322,11 @@ window.catStudio=function studio(root,initial=0,go=null){
   root.classList.add('ward-recovering')
  }
  view.addEventListener('webglcontextlost',event=>{
-  event.preventDefault();
-  if(root.isConnected)showStill()
+  if(closed||!root.isConnected)return;
+  event.preventDefault();showStill()
  });
  view.addEventListener('webglcontextrestored',()=>{
-  if(!root.isConnected)return;
+  if(closed||!root.isConnected)return;
   stillPair?.remove();stillPair=null;
   root.classList.remove('ward-recovering');view.style.removeProperty('visibility');
   dirty=true;size()
@@ -2462,6 +2468,7 @@ window.catStudio=function studio(root,initial=0,go=null){
   }
  }
  function size(){
+  if(closed)return;
   const width=view.clientWidth;if(!width)return;
   const ratio=Math.min(2,Math.max(1,devicePixelRatio||1),1392/width);
   if(Math.abs(r.getPixelRatio()-ratio)>.001)r.setPixelRatio(ratio);
@@ -2469,16 +2476,30 @@ window.catStudio=function studio(root,initial=0,go=null){
  }
  dress();size();const observe=new ResizeObserver(size);observe.observe(view);
  let loaded=false;
+ // Only this canvas belongs to the wardrobe. The map and portrait
+ // renderers are reused by other rooms and must not be evicted here.
+ function close(){
+  if(closed)return;
+  closed=true;
+  cancelAnimationFrame(frame);observe.disconnect();
+  cats.forEach(c=>c.dispose());
+  G.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
+  shadowTex.dispose();
+  const context=r.getContext();
+  r.dispose();
+  if(!context.isContextLost())context.getExtension('WEBGL_lose_context')?.loseContext()
+ }
  function tick(ts){
-  if(!root.isConnected){observe.disconnect();cats.forEach(c=>c.dispose());G.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});shadowTex.dispose();r.dispose();return}
+  if(closed||!root.isConnected)return close();
   const d=Math.max(0,Math.min(.065,(ts-last)/1000));
   if(!loaded&&Cats.portraits.image){loaded=true;dirty=true}
   const inView=view.getBoundingClientRect();
-  if(document.hidden||inView.bottom<0||inView.top>innerHeight){last=ts;return requestAnimationFrame(tick)}
+  if(document.hidden||inView.bottom<0||inView.top>innerHeight){last=ts;frame=requestAnimationFrame(tick);return}
   const calm=(mode==='idle'||mode==='rest')&&clock>4.5&&Math.abs(target-angle)<.001;
   const interval=calm&&cats.every(c=>!(c.a||c.pending||c.lid)&&c.blink-c._eyeClock>.12)?.055:.012;
   if(d>interval||dirty){last=ts;if(!paused||dirty)render(paused?0:d*(slow?.5:1));dirty=false}
-  requestAnimationFrame(tick)
+  frame=requestAnimationFrame(tick)
  }
- requestAnimationFrame(tick)
+ frame=requestAnimationFrame(tick);
+ return close
 };

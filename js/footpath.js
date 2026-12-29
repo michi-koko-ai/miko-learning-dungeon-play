@@ -2,17 +2,29 @@
  * progress as the 3D field. It is also the fallback for WebGL-free devices. */
 window.Footpath=(()=>{
  const key='miko-pocket-map',no=()=>false;
- let available=null,quick=false;
+ let quick=false;
  try{quick=localStorage.getItem(key)==='1'}catch{}
- function canDraw(){
-  if(available!=null)return available;
-  try{
-   const probe=document.createElement('canvas');
-   const ctx=probe.getContext('webgl2')||probe.getContext('webgl');
-   available=!!ctx;
-   ctx?.getExtension('WEBGL_lose_context')?.loseContext()
-  }catch{available=false}
-  return available
+ // Allocate on the real canvas. A trial context can consume the last free
+ // slot, and success there says nothing about a different canvas. None of
+ // the scenes needs stencil. Prefer smooth edges but keep depth and animation
+ // if a constrained driver cannot allocate a multisample buffer.
+ function renderer({canvas=document.createElement('canvas'),alpha=false,powerPreference='default'}={}){
+  for(const kind of ['webgl2','webgl']){
+   for(const antialias of [true,false]){
+    const options={alpha,depth:true,stencil:false,antialias,powerPreference};
+    let context;
+    try{context=canvas.getContext(kind,options)}catch{continue}
+    if(!context)continue;
+    if(context.isContextLost())return null;
+    try{return new THREE.WebGLRenderer({canvas,context,...options})}
+    catch(err){
+     // Changing options after allocation cannot replace a canvas's context.
+     context.getExtension('WEBGL_lose_context')?.loseContext();
+     throw err
+    }
+   }
+  }
+  return null
  }
  function prefer(s){
   quick=s;
@@ -85,7 +97,7 @@ window.Footpath=(()=>{
       </div>
       <div class="pocket-choices"><button data-place="post">读雪团来信</button><button data-place="shelf">书架</button><button data-place="quest">委托</button>
       ${all.some(o=>o.t==='fish')?'<button class="pocket-fish">捡小鱼</button>':''}
-      ${canDraw()?'<button class="walk-again">3D 漫游</button>':'<span>插画路线</span>'}</div>
+      ${!opts.paperOnly?'<button class="walk-again">3D 漫游</button>':'<span>插画路线</span>'}</div>
       ${f.gear.fx.speed?'<small class="paper-speed" hidden></small>':''}</div>`;
     nodes=[...el.querySelectorAll('button[data-place]')];
     for(const b of nodes){
@@ -149,5 +161,5 @@ window.Footpath=(()=>{
   };
   return api
  }
- return {path,canDraw,prefer,still,dresser,pair,get quick(){return quick},unavailable(){available=false}}
+ return {path,renderer,prefer,still,dresser,pair,get quick(){return quick}}
 })();

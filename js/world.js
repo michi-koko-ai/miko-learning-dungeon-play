@@ -938,7 +938,7 @@ function startParty(){
 }
 const World=window.World={
  ok:false,
- init(cvs,c){canvas=cvs;cb=c;try{R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})}catch(e){return false}
+ init(cvs,c){canvas=cvs;cb=c;try{R=Footpath.renderer({canvas,powerPreference:'low-power'});if(!R)return false}catch(e){return false}
   R.outputColorSpace=T.LinearSRGBColorSpace;R.setPixelRatio(Math.min(devicePixelRatio||1,1.75));scene=new T.Scene();cam=new T.PerspectiveCamera(34,1,.5,90);scene.add(new T.HemisphereLight(0xfff6e6,0xd8b48a,2.1));const d=new T.DirectionalLight(0xffe9c8,1.5);d.position.set(-4,9,7);scene.add(d);common();
   let dn=null;
   canvas.addEventListener('pointerdown',e=>{
