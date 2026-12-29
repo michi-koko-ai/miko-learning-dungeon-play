@@ -73,7 +73,10 @@ window.CatCinema=(()=>{
    closed=true;pause();request.abort();
    video.onerror=null;
    video.removeAttribute('src');video.load();
-   if(url)URL.revokeObjectURL(url);
+   // After a seek, WebKit can still have a range read in its media process
+   // even after load() detaches the source. Let cancellation reach it first.
+   // Retain only the old URL during that grace period, not the whole dialog.
+   if(url)setTimeout(URL.revokeObjectURL.bind(URL),1500,url);
    document.removeEventListener('visibilitychange',pause);
    window.removeEventListener('pagehide',pause);
    window.removeEventListener('hashchange',exit);
