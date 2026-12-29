@@ -257,7 +257,7 @@ function mapView(){
  <div id="regionBody" aria-live="polite"></div>
  <div class="map-tools">${Guide.map(n)}${Study.navs(n)}</div>
  <section class="basecamp"><fieldset class="lead"><legend>谁来带路？</legend>${[['michi','Michi','开战时能量 +1'],['koko','Koko','多一颗心']].map(x=>`<button data-lead="${x[0]}" aria-pressed="${st.lead===x[0]}">${face(x[0])}<span>${x[1]}<small>${x[2]}</small></span></button>`).join('')}</fieldset>
- <div class="extras">${historyLink(f)}<a href="#wardrobe-${f.id}">${sig('wardrobe')} 试穿旅装</a><a class="web-only" href="starfall/index.html">星火绘本 · 独立星印</a><a class="web-only" href="academy/index.html">进阶实验 · 独立 32 课</a></div></section>
+ <div class="extras">${historyLink(f)}<a href="#wardrobe-${f.id}">${sig('wardrobe')} 试穿旅装</a><a href="#revisit">双猫交班本 · 隔天练习</a><a class="web-only" href="starfall/index.html">星火绘本 · 独立星印</a><a class="web-only" href="academy/index.html">进阶实验 · 独立 32 课</a></div></section>
  ${postLink()}${Letters.invite()}<footer>${note()}</footer></main>`;
  function choose(i){
   $$('[data-chapter]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.chapter===i));
@@ -907,6 +907,11 @@ function route(){const h=location.hash.slice(1),m=h.match(/^(play|book|wardrobe|
  if(CH.some(c=>c.id===h))return;
  Sfx.stop();clearTimeout(tt);$('#toast').classList.remove('on');layer.innerHTML='';leave();document.body.style.overflow='';if(f)picked=f.i;
  if(f)visited=true;
+ const revisit=h.match(/^revisit(-b)?(?:-f([1-9]|1[0-5])|(-summary))?$/);
+ if(revisit){
+  app.innerHTML=nav('book')+'<main class="rv-page"></main>';
+  Revisit.mount($('.rv-page'),{face,day:revisit[1]?1:0,initial:revisit[3]?-1:revisit[2]?+revisit[2]-1:undefined});return
+ }
  const reply=h.match(/^reply(?:-f([12358])|-shop([12]))?$/);
  if(reply){
   const from=+(reply[1]||reply[2]||2);
