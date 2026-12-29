@@ -353,6 +353,23 @@ function neckRuff(cat){
   neck.quaternion.setFromUnitVectors(up,direction.normalize())
  }
 }
+const petalDepth=(k,fi)=>fi===0&&!k?.064:fi===1?.047:.017;
+const hasScarf=fi=>fi===4||fi===11;
+const capped=fi=>[3,6,9,12,13,14].includes(fi);
+// Cut only the two patches of fur touched by a new hat or mantle. The
+// existing mesh keeps its shader and live motion uniforms. Ordinary
+// field cats don't need the builders after their first fitting.
+function fittedFur(cat,profile,build){
+ const mesh=build();
+ if(cat.refits)cat.refits.push(previous=>{
+  if(profile(previous)===profile(cat.fi))return;
+  const next=build();
+  next.removeFromParent();
+  mesh.geometry.dispose();
+  mesh.geometry=next.geometry
+ });
+ return mesh
+}
 function mantlePoint(k,fi,u,t){
   const p=(2*u-1)*(1.52+.15*t+.21*sin(P*t)),side=sin(p),q=cos(p);
   const wave=cos(11*p),fold=.013*t*wave;
@@ -361,7 +378,7 @@ function mantlePoint(k,fi,u,t){
   // cuts a triangular notch out of the fur when the cat lowers her head.
   const neckOpening=(1-t)**2*max(0,q)**1.48;
   const x=width*side,y=.135*(1-t)**2-.032*t+(.451+.028*sin(P*t)-.049*t*t+fold)*q-.128*neckOpening;
-  const petal=fi===0&&!k?.064:fi===1?.047:.017;
+  const petal=petalDepth(k,fi);
   const z=.526-.129*side*side-t*(1.020-.19*side*side)-(.025+petal)*t*t*wave-.32*neckOpening;
   return [x,y,z,p]
 }
@@ -369,7 +386,7 @@ function mantlePoint(k,fi,u,t){
 function bodyFur(cat){
  bindCoatMotion(cat);
  neckRuff(cat);
- const {body,k}=cat, tufts=plumeBuilder(body,k?211:213,true),{rand,add}=tufts;
+ const {body,k}=cat;
  const skin=new T.SphereGeometry(1,54,38),attrs=skin.attributes.position,C=[];
  function surface(x,y,z){
   const haunch=Math.exp(-13*(z+.56)**2);
@@ -401,6 +418,12 @@ function bodyFur(cat){
  }
  mane.geometry.computeVertexNormals();
  if(cat.mapRanges)for(const g of [skin,mane.geometry])mapRange(cat.mapRanges,g,mapSurface(g));
+ const material=brushMaterial(cat.coatMotion.shoulder,cat.coatMotion.hip,false,cat.spineUniform);
+ const fur=fittedFur(cat,fi=>hasScarf(fi)?'scarf':petalDepth(k,fi),()=>bodyLocks(cat,surface,material));
+ if(cat.mapRanges)mapRange(cat.mapRanges,fur.geometry,mapLocks(fur.geometry))
+}
+function bodyLocks(cat,surface,material){
+ const {body,k}=cat,tufts=plumeBuilder(body,k?211:213,true),{rand,add}=tufts;
  // Lay the coat along the spine and down the sides. Shorten the locks
  // under the mantle. Leave the exposed rump, elbows and belly soft.
  for(let i=0;i<3240;i++){
@@ -440,7 +463,7 @@ function bodyFur(cat){
   const hair=k?pigment(0x26242c,0x68656d,.17+.35*stripe+.16*w+.18*sweep):
     pigment(0xe8d7ca,0xfff7ed,.41+.29*w+.12*sweep+.14*stripe);
   if(k)hair.lerp(new T.Color(0xc3bec2),(.035+.25*front)*stripe*stripe*(guard?.93:.55));
-  const cover=cat.fi===4||cat.fi===11?.57:1;
+  const cover=hasScarf(cat.fi)?.57:1;
   const exposed=upper?ease(.125,.276,y):ease(.1,-.056,y);
   const room=mix(cover*.32,1,exposed);
   add(p,n,dir,tuft*(.68+.67*rand()),length*room,hair,(k?.071:.042)*room)
@@ -475,8 +498,7 @@ function bodyFur(cat){
   const shade=k?pigment(0x35333b,0x69656c,stripe):pigment(0xe8d8cd,0xfff6ea,.45+.48*stripe);
   add(start,normal,comb,j%3?.011:.004,.063+.085*rand(),shade,.012)
  }
- const fur=tufts.finish(brushMaterial(cat.coatMotion.shoulder,cat.coatMotion.hip,false,cat.spineUniform));
- if(cat.mapRanges)mapRange(cat.mapRanges,fur.geometry,mapLocks(fur.geometry))
+ return tufts.finish(material)
 }
 
 function scalp(k,x,y,z){
@@ -757,61 +779,12 @@ function face(cat){
    for(const [name,a]of [['position',xyz],['normal',N],['color',C],['fibre',F]])g.setAttribute(name,new T.Float32BufferAttribute(a,3));
    g.setIndex(index);
    if(cat.mapRanges)mapRange(cat.mapRanges,g,mapLocks(g,0,true));
-   parent.add(new T.Mesh(g,locks))
+   const mesh=new T.Mesh(g,locks);
+   parent.add(mesh);return mesh
   }
   return {rand,add,finish}
  }
- const tufts=comb(h,k?1505:1437),{rand,add}=tufts;
- const hasCap=[3,6,9,12,13,14].includes(cat.fi);
- for(let j=0;j<3410;j++){
-  const u=rand()*TAU,y=rand()*2-1,r=sqrt(1-y*y),x=cos(u)*r,z=sin(u)*r;
-  const front=ease(-.53,.27,z),cheek=abs(x)*ease(.56,-.18,y);
-  if((z>.36&&abs(x)<.647+.104*rand()&&y>-.72-.11*rand()&&y<.79)||z>.764)continue;
-  const p=surface(x,y,z),n=V(x,1.17*y,z).normalize(),shade=scalp(k,p.x,p.y,p.z);
-  const side=x>0?1:-1,thin=j%3===0;
-  const bend=sin(15*y+3*z+.64*sin(14*x+z)),ripple=sin(14*x-6*z+2*y);
-  const tip=sin(15*z+7*y+26*x);
-  const forehead=ease(.37,.86,y)*front;
-  const sweep=V(side*(.64+.19*ripple+.07*tip)*(.25+front),
-      mix(-.83-.13*ripple,.85*y-.139+.35*bend,front)+.54*forehead,
-      mix(-.21+.14*ripple,-.59+.15*bend,front)-.41*forehead);
-  if(y<-.60)sweep.set(side*(.29+.32*cheek),-.61,-.48+.31*z);
-  const chin=ease(-.68,-.86,y)*(1-ease(.18,.64,abs(x)));
-  const nape=(1-front)*(.88+.15*ripple);
-  const density=.61+.26*bend+.15*tip;
-  let len=(.095+.036*cheek+.046*nape)*(k?1.06:.97)*(.72+.40*rand())*(thin?1.15:1);
-  let lift=(.036+.049*cheek+.015*nape+.012*tip)*(.67+rand()*.59)*(thin?1.32:1);
-  if(y>.42){len*=.82;lift*=.72}
-  if(cheek>.12){
-   len*=1+cheek*(k?.49:.34)*(.63+.55*density);
-   lift*=1+cheek*(k?.50:.32)*(.71+.42*density)
-  }
-  if(z<-.13){
-   // Flatten the roots behind the ear; a few tapered strands may lift
-   // above this arc but the occiput should not look uniformly bristled.
-   const combed=ease(-.13,-.78,z)*ease(.70,.16,y);
-   lift*=1-.49*combed;len*=1-.18*combed;
-   sweep.z-=.19*combed;sweep.y-=.12*combed
-  }
-  if(y>.72&&abs(x)<.38){lift*=1.04+.62*rand();len*=.65}
-  if(chin>0){len*=1-.52*chin;lift*=1-.65*chin}
-  // Narrow wisps over the part keep the darker undercoat visible.
-  if(y>.13&&z<-.19){
-   const part=ease(.13,.5,y)*ease(.69,.22,abs(x));
-   len*=1-.31*part;
-   lift+=part*(.017+.018*density);
-   sweep.x+=side*.24*part
-  }
-  if(hasCap){
-   // Keep the same roots when changing equipment, comb flat under the band.
-   const covered=ease(.55,.88,y)*(1-ease(.19,.34,abs(p.x)))*ease(-.383,-.226,p.z);
-   len*=1-.66*covered;lift*=1-.80*covered
-  }
-  const ink=.87*ease(.045,.259,p.z)*(1-ease(.313,.449,-p.y));
-  const curl=(.002+.008*density)*(bend+.37*ripple+.4*(rand()-.5));
-  add(p,n,sweep,(thin?.0026:.0105)*(.69+.79*rand()),len,shade,lift,curl,ink)
- }
- tufts.finish();
+ fittedFur(cat,capped,()=>headLocks(k,comb(h,k?1505:1437),surface,capped(cat.fi)));
 
  // Keep the helix rounded in profile. Each side has a cupped inner shell,
  // a velvet back and its own attached rim. The hinge sits inside the skull.
@@ -920,12 +893,67 @@ function face(cat){
  whiskers.setIndex(indices);h.add(new T.Mesh(whiskers,locks))
 }
 
+function headLocks(k,tufts,surface,hasCap){
+ const {rand,add}=tufts;
+ for(let j=0;j<3410;j++){
+  const u=rand()*TAU,y=rand()*2-1,r=sqrt(1-y*y),x=cos(u)*r,z=sin(u)*r;
+  const front=ease(-.53,.27,z),cheek=abs(x)*ease(.56,-.18,y);
+  if((z>.36&&abs(x)<.647+.104*rand()&&y>-.72-.11*rand()&&y<.79)||z>.764)continue;
+  const p=surface(x,y,z),n=V(x,1.17*y,z).normalize(),shade=scalp(k,p.x,p.y,p.z);
+  const side=x>0?1:-1,thin=j%3===0;
+  const bend=sin(15*y+3*z+.64*sin(14*x+z)),ripple=sin(14*x-6*z+2*y);
+  const tip=sin(15*z+7*y+26*x);
+  const forehead=ease(.37,.86,y)*front;
+  const sweep=V(side*(.64+.19*ripple+.07*tip)*(.25+front),
+      mix(-.83-.13*ripple,.85*y-.139+.35*bend,front)+.54*forehead,
+      mix(-.21+.14*ripple,-.59+.15*bend,front)-.41*forehead);
+  if(y<-.60)sweep.set(side*(.29+.32*cheek),-.61,-.48+.31*z);
+  const chin=ease(-.68,-.86,y)*(1-ease(.18,.64,abs(x)));
+  const nape=(1-front)*(.88+.15*ripple);
+  const density=.61+.26*bend+.15*tip;
+  let len=(.095+.036*cheek+.046*nape)*(k?1.06:.97)*(.72+.40*rand())*(thin?1.15:1);
+  let lift=(.036+.049*cheek+.015*nape+.012*tip)*(.67+rand()*.59)*(thin?1.32:1);
+  if(y>.42){len*=.82;lift*=.72}
+  if(cheek>.12){
+   len*=1+cheek*(k?.49:.34)*(.63+.55*density);
+   lift*=1+cheek*(k?.50:.32)*(.71+.42*density)
+  }
+  if(z<-.13){
+   // Flatten the roots behind the ear; a few tapered strands may lift
+   // above this arc but the occiput should not look uniformly bristled.
+   const combed=ease(-.13,-.78,z)*ease(.70,.16,y);
+   lift*=1-.49*combed;len*=1-.18*combed;
+   sweep.z-=.19*combed;sweep.y-=.12*combed
+  }
+  if(y>.72&&abs(x)<.38){lift*=1.04+.62*rand();len*=.65}
+  if(chin>0){len*=1-.52*chin;lift*=1-.65*chin}
+  // Narrow wisps over the part keep the darker undercoat visible.
+  if(y>.13&&z<-.19){
+   const part=ease(.13,.5,y)*ease(.69,.22,abs(x));
+   len*=1-.31*part;
+   lift+=part*(.017+.018*density);
+   sweep.x+=side*.24*part
+  }
+  if(hasCap){
+   // Keep the same roots when changing equipment, comb flat under the band.
+   const covered=ease(.55,.88,y)*(1-ease(.19,.34,abs(p.x)))*ease(-.383,-.226,p.z);
+   len*=1-.66*covered;lift*=1-.80*covered
+  }
+  const ink=.87*ease(.045,.259,p.z)*(1-ease(.313,.449,-p.y));
+  const curl=(.002+.008*density)*(bend+.37*ripple+.4*(rand()-.5));
+  add(p,n,sweep,(thin?.0026:.0105)*(.69+.79*rand()),len,shade,lift,curl,ink)
+ }
+ return tufts.finish()
+}
+
 function dress(cat){
  const {k,fi,head,body}=cat,w=WEAR[fi],c=k?w.b:w.a;
- const sides=[-1,1],b=group(body),h=group(head);
- const a=cat.pack=group(body,0,.437,-.146);
- const tie=cat.tie=group(body,0,.052,.961);
- const tails=group(body),clapper=cat.clapper=group(body,0,-.012,0);
+ // Bake accessories in local space. In a live fitting the head can be
+ // tilted and the body fully airborne, unlike a freshly created kitten.
+ const rack=new T.Group(),sides=[-1,1],b=group(rack),h=group(rack);
+ const a=cat.pack=group(rack,0,.437,-.146);
+ const tie=cat.tie=group(rack,0,.052,.961);
+ const tails=group(rack),clapper=cat.clapper=group(rack,0,-.012,0);
  const bell=cat.bell=group(clapper,0,-.122,.055);
  const brass=0xf2b650,light=0xffe3a4,umber=0x774330,cream=0xfff4dc;
  const sea=0x4ba9af,rose=0xdb5362;
@@ -1061,7 +1089,7 @@ function dress(cat){
   embroider(s);
   const start=mantle(s<0?0:1,0).slice(0,3);
   seam(b,trim,.011,18,t=>mantle(s<0?0:1,t));
-  const scarf=fi===4||fi===11,col=scarf&&fi===4?(k?0x5485ae:0xd3656c):cloak;
+  const scarf=hasScarf(fi),col=scarf&&fi===4?(k?0x5485ae:0xd3656c):cloak;
   const strap=[[.018,.055,.92],[.22,.082,.855],[.37,.104,.734],[.433,.13,.557],[abs(start[0]),start[1]+.06,start[2]],[.378,.258,.267]];
   const curve=strap.map(([x,y,z])=>[s*x,y,z]);
   line(b,col,scarf?.065:.038,...curve);
@@ -1409,7 +1437,7 @@ function dress(cat){
   line(a,umber,.023,post,[s*.157,.484,-.019],[s*.278,.671,-.057],hook);
   line(a,brass,.012,[s*.133,.319,-.019],[s*.225,.471,-.058],[s*.383,.664,-.058]);
   bead(a,light,...hook,.039);
-  const o=hanging=group(body,...hook),shade=k?0xffc553:0xf54b44;
+  const o=hanging=group(rack,...hook),shade=k?0xffc553:0xf54b44;
   ring(o,brass,0,-.044,0,.044,.009);
   ball(o,(x,y)=>pigment(shade,cream,.51-.57*abs(y)),0,-.287,0,.158,.205,.158,20);
   for(let i=-3;i<=3;i++){
@@ -1638,10 +1666,12 @@ function dress(cat){
  saddleFabric.uniforms={knotShift:textile.uniforms.knotShift,spine:cat.spineUniform};
  b.children[0].material=saddleFabric;
  if(hanging){finish(hanging,'paper lantern');a.add(hanging)}
+ body.add(b,a,tie);head.add(h);
+ if(cat.refits)cat.outfitParts=[b,h,a,tie];
  // Drive secondary motion from actual movement. At rest there is no clock
  // or breathing loop. The pin, saddle, knot and bell share the rig frame.
  const neck=V(),inverse=new T.Quaternion();
- let sway=0,breeze=0;
+ let sway=cat.clothSway||0,breeze=cat.clothBreeze||0;
  cat.followGear=function(dt){
   const p=cat._pose,flow=cat.coatMotion?.shoulder?.far;
   neck.copy(head.position).sub(body.position).applyQuaternion(inverse.copy(body.quaternion).invert());
@@ -1655,6 +1685,7 @@ function dress(cat){
   const force=reduced?0:1;
   sway=force*damp(sway,(-.16*cat.turn+.057*cat.w*sin(TAU*cat.ph)+.28*(p?.swing||0)),16,dt);
   breeze=force*damp(breeze,(.39*cat.lift-1.16*(flow?.z||0)),18,dt);
+  if(cat.refits){cat.clothSway=sway;cat.clothBreeze=breeze}
   tie.position.set(.024*neck.x,y,z);
   knotShift.set(tie.position.x,y-.052,z-.961);
   tie.rotation.x+=roll;
@@ -1937,15 +1968,31 @@ function tailAndPaws(cat){
   l.skin.update()
  }
 }
+function releasePart(part){
+ part.removeFromParent();
+ part.traverse(m=>{
+  m.geometry?.dispose();
+  if(m.material!==shader&&m.material!==strandShader)m.material?.dispose()
+ })
+}
 class Cat{
  constructor(name,fi=0,o={}){
   if(o.mapLOD)this.mapRanges=[];
+  if(o.studio)this.refits=[];
   this.n=name;this.fi=fi;this.o=o;const k=this.k=name==='koko';
   this.root=new T.Group;this.body=group(this.root);this.head=group(this.root);
   this.fur=k?0x53433e:0xfff4e2;this.mark=k?0x423632:0xec9247;this.dark=k?0x342a29:0x4b3939;
   this.t=0;this.ph=k?.39:0;this.w=this.r=this.sit=this.still=this.ox=this.at=this.lift=this.turn=0;
   this.blink=(k?29:88)/24;this.a='';this.delay=0;this.aim=0;
   face(this);bodyFur(this);dress(this);tailAndPaws(this);this.step(0)
+ }
+ tryOn(fi){
+  if(this.fi===fi)return;
+  const previous=this.fi;
+  this.fi=fi;
+  this.refits.forEach(fit=>fit(previous));
+  this.outfitParts.forEach(releasePart);
+  dress(this)
  }
  setMapSmall(small){
   if(!this.mapRanges||this.mapSmall===small)return;
@@ -1986,7 +2033,7 @@ class Cat{
   this.tie.rotation.z=-this.turn*.079+.048*this.w*sin(TAU*this.ph);
   this.followGear?.(dt);
  }
- dispose(){this.root.removeFromParent();this.root.traverse(m=>{m.geometry?.dispose();if(m.material!==shader&&m.material!==strandShader)m.material?.dispose()})}
+ dispose(){releasePart(this.root)}
 }
 
 let gl,scene,camera,size=0,renderWidth=0,portraitsLost=false;const live=new Map;
@@ -2335,14 +2382,20 @@ window.catStudio=function studio(root,initial=0,go=null){
   const i=Number(floor.value),s=Cats.WEAR[i];
   if(stillPair)showStill();
   root.dataset.floor=String(i+1);
-  window.Sfx?.stop();
-  cats.forEach(c=>c.dispose());cats=['michi','koko'].map((n,j)=>{
-   const c=new Cats.Cat(n,i,{sit:false,leap:82});c.followStar=new T.Vector2();c.root.scale.setScalar(j?1.07:1);scene.add(c.root);return c
-  });
+  if(cats.length)cats.forEach(c=>c.tryOn(i));
+  else{
+   cats=['michi','koko'].map((n,j)=>{
+    const c=new Cats.Cat(n,i,{sit:false,leap:82,studio:true});
+    c.followStar=new T.Vector2();c.root.scale.setScalar(j?1.07:1);scene.add(c.root);return c
+   });
+   const keep=paused;action('idle');paused=keep
+  }
   detail.replaceChildren(...[s.n,'Michi · '+s.michi,'Koko · '+s.koko].map((text,j)=>{
    let t=document.createElement(j?'span':'strong');t.textContent=text;return t
   }));
-  const keep=paused;action(replay||keep?'idle':mode);paused=keep;controls();render(0)
+  // controls marks this view dirty, including when paused. Draw on the
+  // next frame, after the picker, destination and pin have all updated.
+  controls()
  }
  floor.value=String(initial);floor.onchange=()=>{dress();if(go)go(+floor.value)};
  yaw.oninput=()=>aimView(false);
